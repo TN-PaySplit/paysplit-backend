@@ -53,6 +53,15 @@ paysplit:
     base-url: ${RESEND_BASE_URL:https://api.resend.com}
     api-key: ${RESEND_API_KEY:}
     from-email: ${RESEND_FROM_EMAIL:PaySplit <no-reply@paysplit.example>}
+  dojah:
+    base-url: ${DOJAH_BASE_URL:https://sandbox.dojah.io}
+    app-id: ${DOJAH_APP_ID:}
+    secret-key: ${DOJAH_SECRET_KEY:}
+    webhook-secret: ${DOJAH_WEBHOOK_SECRET:local-dojah-webhook-secret}
+  paystack:
+    base-url: ${PAYSTACK_BASE_URL:https://api.paystack.co}
+    secret-key: ${PAYSTACK_SECRET_KEY:}
+    preferred-bank: ${PAYSTACK_PREFERRED_BANK:wema-bank}
   seed-admin:
     enabled: false
     email: ${SEED_ADMIN_EMAIL:admin@paysplit.ng}

@@ -256,11 +256,11 @@ public class AuthService {
                 action,
                 "USER",
                 user.getId().toString(),
-                Map.of("rememberMe", request.rememberMe()),
+                Map.of("rememberMe", request.isRememberMe()),
                 ipAddress,
                 userAgent);
 
-        return createSession(user, request.rememberMe(), ipAddress, userAgent);
+        return createSession(user, request.isRememberMe(), ipAddress, userAgent);
     }
 
     @Transactional

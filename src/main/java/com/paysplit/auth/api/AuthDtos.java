@@ -56,7 +56,12 @@ public final class AuthDtos {
             String email,
             @NotBlank(message = "Password is required")
             String password,
-            boolean rememberMe) {}
+            Boolean rememberMe) {
+
+        public boolean isRememberMe() {
+            return Boolean.TRUE.equals(rememberMe);
+        }
+    }
 
     public record RefreshRequest(
             @NotBlank(message = "Refresh token is required") String refreshToken) {}
@@ -89,6 +94,8 @@ public final class AuthDtos {
             String email,
             String phoneNumber,
             String countryCode,
+            String currencyCode,
+            String timezone,
             String role,
             boolean emailVerified,
             String kycStatus,
@@ -102,6 +109,8 @@ public final class AuthDtos {
                     user.getEmail(),
                     user.getPhoneNumber(),
                     user.getCountryCode(),
+                    user.getCurrencyCode(),
+                    user.getTimezone(),
                     user.getRole().name(),
                     user.isEmailVerified(),
                     user.getKycStatus().name(),
