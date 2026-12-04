@@ -21,7 +21,7 @@ Production-grade Java 21 / Spring Boot 4.2.0 REST API powering **PaySplit** — 
    ```bash
    cp .env.example .env
    ```
-2. **Start local PostgreSQL 16:**
+2. **Start local PostgreSQL 16 (port `5435`):**
    ```bash
    docker compose up -d
    ```
