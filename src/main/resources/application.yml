@@ -44,3 +44,18 @@ paysplit:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   default-currency: NGN
   default-timezone: Africa/Lagos
+  jwt:
+    issuer: paysplit-api
+    access-token-ttl-minutes: 15
+    refresh-token-ttl-days: 7
+    remember-me-ttl-days: 30
+  resend:
+    base-url: ${RESEND_BASE_URL:https://api.resend.com}
+    api-key: ${RESEND_API_KEY:}
+    from-email: ${RESEND_FROM_EMAIL:PaySplit <no-reply@paysplit.example>}
+  seed-admin:
+    enabled: false
+    email: ${SEED_ADMIN_EMAIL:admin@paysplit.ng}
+    password: ${SEED_ADMIN_PASSWORD:}
+    first-name: Marcus
+    last-name: Admin
