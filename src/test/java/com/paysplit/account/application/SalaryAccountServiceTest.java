@@ -23,6 +23,7 @@ import com.paysplit.common.web.ApiException;
 import com.paysplit.integration.paystack.PaystackPaymentAdapter;
 import com.paysplit.integration.paystack.PaystackProperties;
 import com.paysplit.kyc.domain.VerificationStatus;
+import com.paysplit.ledger.application.LedgerService;
 import java.lang.reflect.Field;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -47,9 +48,14 @@ class SalaryAccountServiceTest {
         paymentProvider = new PaystackPaymentAdapter(
                 new PaystackProperties("https://api.paystack.co", "", "wema-bank"));
         AuditLogService auditLogService = mock(AuditLogService.class);
+        LedgerService ledgerService = mock(LedgerService.class);
 
         service = new SalaryAccountService(
-                salaryAccountRepository, userRepository, paymentProvider, auditLogService);
+                salaryAccountRepository,
+                userRepository,
+                paymentProvider,
+                auditLogService,
+                ledgerService);
 
         userId = UUID.randomUUID();
         user = new UserEntity("ada@paysplit.ng", "hash", "Ada", "Okafor", UserRole.CUSTOMER, true);

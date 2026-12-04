@@ -15,6 +15,7 @@ import com.paysplit.auth.domain.UserRepository;
 import com.paysplit.common.security.MaskingUtils;
 import com.paysplit.common.web.ApiException;
 import com.paysplit.kyc.domain.VerificationStatus;
+import com.paysplit.ledger.application.LedgerService;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -35,16 +36,19 @@ public class SalaryAccountService {
     private final UserRepository userRepository;
     private final PaymentProvider paymentProvider;
     private final AuditLogService auditLogService;
+    private final LedgerService ledgerService;
 
     public SalaryAccountService(
             SalaryAccountRepository salaryAccountRepository,
             UserRepository userRepository,
             PaymentProvider paymentProvider,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            LedgerService ledgerService) {
         this.salaryAccountRepository = salaryAccountRepository;
         this.userRepository = userRepository;
         this.paymentProvider = paymentProvider;
         this.auditLogService = auditLogService;
+        this.ledgerService = ledgerService;
     }
 
     @Transactional
@@ -63,7 +67,10 @@ public class SalaryAccountService {
 
         Optional<SalaryAccountEntity> existing = salaryAccountRepository.findByUserId(userId);
         if (existing.isPresent()) {
-            return toSummary(existing.get(), user.getTimezone());
+            SalaryAccountEntity entity = existing.get();
+            ledgerService.getOrCreateUserSalaryAccount(
+                    user.getId(), entity.getId(), entity.getCurrencyCode());
+            return toSummary(entity, user.getTimezone());
         }
 
         VirtualAccountDetails details = paymentProvider.provisionVirtualAccount(
@@ -85,6 +92,8 @@ public class SalaryAccountService {
                 user.getCurrencyCode(),
                 details.active() ? SalaryAccountStatus.ACTIVE : SalaryAccountStatus.PENDING);
         entity = salaryAccountRepository.save(entity);
+        ledgerService.getOrCreateUserSalaryAccount(
+                user.getId(), entity.getId(), entity.getCurrencyCode());
 
         auditLogService.record(
                 user.getId(),
