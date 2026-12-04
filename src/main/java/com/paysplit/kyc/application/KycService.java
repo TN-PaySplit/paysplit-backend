@@ -183,7 +183,7 @@ public class KycService {
 
         if (status == VerificationStatus.REJECTED) {
             throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    HttpStatus.UNPROCESSABLE_CONTENT,
                     "KYC_VERIFICATION_REJECTED",
                     result.message());
         }
@@ -250,7 +250,7 @@ public class KycService {
 
         if (result.status() == VerificationStatus.REJECTED) {
             throw new ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    HttpStatus.UNPROCESSABLE_CONTENT,
                     "KYC_LIVENESS_FAILED",
                     result.message());
         }
