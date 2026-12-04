@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -40,6 +41,17 @@ public class GlobalExceptionHandler {
         detail.setTitle("Validation Error");
         detail.setProperty("code", "VALIDATION_ERROR");
         detail.setProperty("fieldErrors", fieldErrors);
+        detail.setProperty("timestamp", Instant.now().toString());
+        detail.setProperty("traceId", UUID.randomUUID().toString());
+        return detail;
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail handleMalformedRequest(HttpMessageNotReadableException ex) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Request body is missing or malformed");
+        detail.setTitle("Bad Request");
+        detail.setProperty("code", "MALFORMED_REQUEST");
         detail.setProperty("timestamp", Instant.now().toString());
         detail.setProperty("traceId", UUID.randomUUID().toString());
         return detail;

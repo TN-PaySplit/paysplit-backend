@@ -38,6 +38,12 @@ public class UserEntity {
     @Column(name = "country_code", length = 2)
     private String countryCode;
 
+    @Column(name = "currency_code", nullable = false, length = 3)
+    private String currencyCode;
+
+    @Column(name = "timezone", nullable = false, length = 64)
+    private String timezone;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role;
@@ -79,6 +85,8 @@ public class UserEntity {
         this.emailVerified = emailVerified;
         this.emailVerifiedAt = emailVerified ? now : null;
         this.kycStatus = VerificationStatus.NOT_STARTED;
+        this.currencyCode = "NGN";
+        this.timezone = "Africa/Lagos";
         this.active = true;
         this.createdAt = now;
         this.updatedAt = now;
@@ -117,6 +125,23 @@ public class UserEntity {
         return countryCode;
     }
 
+    public String getCurrencyCode() {
+        return currencyCode;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public void updateProfile(
+            String countryCode, String phoneNumber, String currencyCode, String timezone) {
+        this.countryCode = countryCode;
+        this.phoneNumber = phoneNumber;
+        this.currencyCode = currencyCode;
+        this.timezone = timezone;
+        this.updatedAt = Instant.now();
+    }
+
     public UserRole getRole() {
         return role;
     }
@@ -134,6 +159,11 @@ public class UserEntity {
 
     public VerificationStatus getKycStatus() {
         return kycStatus;
+    }
+
+    public void updateKycStatus(VerificationStatus kycStatus) {
+        this.kycStatus = kycStatus;
+        this.updatedAt = Instant.now();
     }
 
     public boolean isActive() {
