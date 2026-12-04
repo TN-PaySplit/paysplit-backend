@@ -202,7 +202,7 @@ public class LedgerService {
                 long currentBalance = ledgerEntryRepository.deriveBalanceMinor(account.getId());
                 if (currentBalance + entry.getValue() < 0L) {
                     throw new ApiException(
-                            HttpStatus.UNPROCESSABLE_ENTITY,
+                            HttpStatus.UNPROCESSABLE_CONTENT,
                             "INSUFFICIENT_BALANCE",
                             "Insufficient balance in source account");
                 }
