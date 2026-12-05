@@ -41,4 +41,8 @@ public interface ExternalTransferRepository extends JpaRepository<ExternalTransf
     @Query("SELECT t FROM ExternalTransferEntity t WHERE t.providerReference = :providerReference")
     Optional<ExternalTransferEntity> findByProviderReferenceForUpdate(
             @Param("providerReference") String providerReference);
+
+    long countByStatusIn(Collection<TransferStatus> statuses);
+
+    List<ExternalTransferEntity> findAllByOrderByCreatedAtDesc();
 }

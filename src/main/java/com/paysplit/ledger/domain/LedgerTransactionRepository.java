@@ -21,4 +21,11 @@ public interface LedgerTransactionRepository extends JpaRepository<LedgerTransac
             """)
     List<LedgerTransactionEntity> findUserVisibleTransactions(
             @Param("accountIds") Collection<UUID> accountIds);
+
+    @Query("""
+            SELECT t FROM LedgerTransactionEntity t
+            WHERE t.transactionType <> com.paysplit.ledger.domain.LedgerTransactionType.SPLIT_PAYOUT_SETTLED
+            ORDER BY t.createdAt DESC
+            """)
+    List<LedgerTransactionEntity> findAllVisibleTransactions();
 }

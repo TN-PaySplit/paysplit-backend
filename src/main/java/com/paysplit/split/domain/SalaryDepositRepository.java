@@ -36,4 +36,14 @@ public interface SalaryDepositRepository extends JpaRepository<SalaryDepositEnti
             WHERE d.userId = :userId AND d.unallocatedAmountMinor > 0
             """)
     long sumUnallocatedMinorByUserId(@Param("userId") UUID userId);
+
+    List<SalaryDepositEntity> findAllByOrderByReceivedAtDesc();
+
+    List<SalaryDepositEntity> findAllByUserIdOrderByReceivedAtDesc(UUID userId);
+
+    @Query("SELECT COALESCE(SUM(d.amountMinor), 0) FROM SalaryDepositEntity d")
+    long sumAllAmountMinor();
+
+    @Query("SELECT COUNT(DISTINCT d.userId) FROM SalaryDepositEntity d")
+    long countDistinctUsersWithDeposits();
 }

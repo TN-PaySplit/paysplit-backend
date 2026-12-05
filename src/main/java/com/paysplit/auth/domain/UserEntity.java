@@ -179,6 +179,11 @@ public class UserEntity {
         return active;
     }
 
+    public void setActive(boolean active) {
+        this.active = active;
+        this.updatedAt = Instant.now();
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
