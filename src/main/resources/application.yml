@@ -68,3 +68,5 @@ paysplit:
     password: ${SEED_ADMIN_PASSWORD:}
     first-name: Marcus
     last-name: Admin
+  scheduling:
+    enabled: ${SCHEDULING_ENABLED:true}

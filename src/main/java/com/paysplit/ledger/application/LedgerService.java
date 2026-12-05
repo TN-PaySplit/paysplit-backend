@@ -77,6 +77,21 @@ public class LedgerService {
     }
 
     @Transactional
+    public LedgerAccountEntity getOrCreateUserPendingPayoutAccount(UUID userId, String currencyCode) {
+        String normalizedCurrency = normalizeCurrency(currencyCode);
+        return ledgerAccountRepository
+                .findByUserIdAndAccountTypeAndCurrencyCode(
+                        userId, LedgerAccountType.USER_PENDING_PAYOUT, normalizedCurrency)
+                .orElseGet(() -> ledgerAccountRepository.save(
+                        new LedgerAccountEntity(
+                                userId,
+                                LedgerAccountType.USER_PENDING_PAYOUT,
+                                null,
+                                normalizedCurrency,
+                                false)));
+    }
+
+    @Transactional
     public void attachReferenceId(UUID ledgerAccountId, UUID referenceId) {
         LedgerAccountEntity account = ledgerAccountRepository.findById(ledgerAccountId)
                 .orElseThrow(() -> new ApiException(
