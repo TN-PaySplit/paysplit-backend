@@ -53,6 +53,11 @@ paysplit:
     base-url: ${RESEND_BASE_URL:https://api.resend.com}
     api-key: ${RESEND_API_KEY:}
     from-email: ${RESEND_FROM_EMAIL:PaySplit <no-reply@paysplit.example>}
+  brevo:
+    base-url: ${BREVO_BASE_URL:https://api.brevo.com}
+    api-key: ${BREVO_API_KEY:}
+    sender-email: ${BREVO_SENDER_EMAIL:}
+    sender-name: ${BREVO_SENDER_NAME:PaySplit}
   dojah:
     base-url: ${DOJAH_BASE_URL:https://sandbox.dojah.io}
     app-id: ${DOJAH_APP_ID:}

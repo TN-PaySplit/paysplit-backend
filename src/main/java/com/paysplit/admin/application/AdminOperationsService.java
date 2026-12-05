@@ -45,6 +45,7 @@ import com.paysplit.destination.domain.BeneficiaryRepository;
 import com.paysplit.destination.domain.BeneficiaryStatus;
 import com.paysplit.destination.domain.WalletEntity;
 import com.paysplit.destination.domain.WalletRepository;
+import com.paysplit.integration.brevo.BrevoEmailAdapter;
 import com.paysplit.integration.dojah.DojahProperties;
 import com.paysplit.integration.paystack.PaystackProperties;
 import com.paysplit.integration.resend.ResendProperties;
@@ -130,6 +131,7 @@ public class AdminOperationsService {
     private final DojahProperties dojahProperties;
     private final ResendProperties resendProperties;
     private final AppProperties appProperties;
+    private BrevoEmailAdapter brevoEmailAdapter;
     private NotificationService notificationService;
 
     @SuppressWarnings("checkstyle:ParameterNumber")
@@ -189,6 +191,11 @@ public class AdminOperationsService {
     @Autowired(required = false)
     public void setNotificationService(NotificationService notificationService) {
         this.notificationService = notificationService;
+    }
+
+    @Autowired(required = false)
+    public void setBrevoEmailAdapter(BrevoEmailAdapter brevoEmailAdapter) {
+        this.brevoEmailAdapter = brevoEmailAdapter;
     }
 
     @Transactional(readOnly = true)
@@ -866,7 +873,10 @@ public class AdminOperationsService {
                 && dojahProperties.secretKey() != null
                 && !dojahProperties.secretKey().isBlank();
         boolean resendReady = resendProperties.apiKey() != null
-                && !resendProperties.apiKey().isBlank();
+                && !resendProperties.apiKey().isBlank()
+                && !resendProperties.apiKey().startsWith("re_placeholder");
+        boolean emailReady = (brevoEmailAdapter != null && brevoEmailAdapter.isConfigured())
+                || resendReady;
 
         long totalWebhooks = webhookEventRepository.count();
         long failedWebhooks = webhookEventRepository.countByStatus("FAILED");
@@ -885,7 +895,7 @@ public class AdminOperationsService {
         return new AdminSystemStatusResponse(
                 paystackReady,
                 dojahReady,
-                resendReady,
+                emailReady,
                 appProperties.defaultCurrency(),
                 appProperties.defaultTimezone(),
                 totalWebhooks,

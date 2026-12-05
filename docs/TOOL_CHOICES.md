@@ -16,7 +16,7 @@ This living document records and justifies every language, framework, sandbox, d
 ## External Sandboxes & Operations (Behind Hexagonal Ports)
 - **Paystack (Test Mode):** Dedicated virtual account provisioning, Nigerian bank list / NUBAN account lookup, HMAC-SHA512 verified webhook ingestion (`webhook_events`), and idempotent beneficiary transfers (`SPLIT_PAYOUT_HOLD` -> `SETTLED`/`REVERSED`).
 - **Dojah (Sandbox) + International Port:** Nigerian BVN/NIN identity verification and selfie/liveness check routed behind `VerificationProvider` + `RegionRouter`, paired with Admin manual KYC review and masked identifier storage (`MaskingUtils` + SHA-256 hash).
-- **Resend (Free Tier):** REST-based transactional email delivery with console dev fallback (avoiding SMTP port blocks on free PaaS hosts).
+- **Brevo & Resend (Free Tier HTTPS Email):** REST-based transactional email delivery behind `EmailProvider` via `RoutingEmailProvider`. Brevo (`/v3/smtp/email`, 300 emails/day free) allows verified individual sender addresses to deliver real OTP and notification emails to any recipient without purchasing a custom DNS domain (avoiding Resend's domain-verification restriction for free public assessment deployments and SMTP port blocks on PaaS hosts), while keeping Resend (`/emails`) supported as an optional provider.
 - **Isolated Admin Console & Test Pay-In Engine:** Strictly RBAC-isolated `/api/v1/admin/**` endpoints supporting platform KPIs, customer compliance review/suspension (with refresh-token family revocation), global transactions, immutable `audit_logs`, webhook triage, and idempotent `admin_test_payins` simulation.
 
 ## Hosting & Observability

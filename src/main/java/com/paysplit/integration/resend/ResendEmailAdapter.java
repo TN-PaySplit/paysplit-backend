@@ -27,8 +27,7 @@ public class ResendEmailAdapter implements EmailProvider {
 
     @Override
     public void send(EmailMessage message) {
-        String apiKey = properties.apiKey();
-        if (apiKey == null || apiKey.isBlank() || apiKey.startsWith("re_placeholder")) {
+        if (!isConfigured()) {
             String devCode = message.tags() != null ? message.tags().getOrDefault("devOtp", "") : "";
             LOG.info(
                     "DEV_EMAIL_DISPATCH to={} subject='{}' devOtp={}",
@@ -48,10 +47,15 @@ public class ResendEmailAdapter implements EmailProvider {
         restClient
                 .post()
                 .uri("/emails")
-                .header("Authorization", "Bearer " + apiKey)
+                .header("Authorization", "Bearer " + properties.apiKey())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload)
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    public boolean isConfigured() {
+        String apiKey = properties.apiKey();
+        return apiKey != null && !apiKey.isBlank() && !apiKey.startsWith("re_placeholder");
     }
 }

@@ -1,0 +1,125 @@
+package com.paysplit.integration.brevo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.paysplit.integration.email.RoutingEmailProvider;
+import com.paysplit.integration.resend.ResendEmailAdapter;
+import com.paysplit.notification.domain.EmailProvider.EmailMessage;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+class BrevoEmailAdapterTest {
+
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
+
+    @Test
+    void decodesBase64McpTokenAndSendsBrevoSmtpPayload() throws Exception {
+        String encodedToken = Base64.getEncoder().encodeToString(
+                "{\"api_key\":\"xkeysib-test-secret-123\"}".getBytes(StandardCharsets.UTF_8));
+
+        AtomicReference<String> receivedPath = new AtomicReference<>();
+        AtomicReference<String> receivedApiKey = new AtomicReference<>();
+        AtomicReference<Map<String, Object>> receivedBody = new AtomicReference<>();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v3/smtp/email", exchange -> {
+            receivedPath.set(exchange.getRequestURI().getPath());
+            receivedApiKey.set(exchange.getRequestHeaders().getFirst("api-key"));
+            byte[] bytes = exchange.getRequestBody().readAllBytes();
+            receivedBody.set(JSON_MAPPER.readValue(new String(bytes, StandardCharsets.UTF_8), MAP_TYPE));
+            byte[] response = "{\"messageId\":\"<test@brevo>\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(201, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            BrevoEmailAdapter adapter = new BrevoEmailAdapter(
+                    new BrevoProperties(baseUrl, encodedToken, "sender@example.com", "PaySplit"),
+                    JSON_MAPPER);
+
+            assertThat(adapter.isConfigured()).isTrue();
+            adapter.send(new EmailMessage(
+                    "reviewer@example.com",
+                    "Verify your email",
+                    "<p>Your code is <strong>123456</strong></p>",
+                    "Your code is 123456",
+                    Map.of("category", "verification")));
+
+            assertThat(receivedPath.get()).isEqualTo("/v3/smtp/email");
+            assertThat(receivedApiKey.get()).isEqualTo("xkeysib-test-secret-123");
+            assertThat(receivedBody.get()).containsEntry("subject", "Verify your email");
+            assertThat(receivedBody.get()).containsEntry(
+                    "htmlContent", "<p>Your code is <strong>123456</strong></p>");
+            assertThat(receivedBody.get()).containsEntry("textContent", "Your code is 123456");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> sender = (Map<String, Object>) receivedBody.get().get("sender");
+            assertThat(sender).containsEntry("email", "sender@example.com");
+            assertThat(sender).containsEntry("name", "PaySplit");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void isConfiguredRequiresValidKeyAndSenderEmail() throws IOException {
+        BrevoEmailAdapter missingSender = new BrevoEmailAdapter(
+                new BrevoProperties("https://api.brevo.com", "xkeysib-valid-key", "", "PaySplit"),
+                JSON_MAPPER);
+        BrevoEmailAdapter placeholderKey = new BrevoEmailAdapter(
+                new BrevoProperties(
+                        "https://api.brevo.com",
+                        "xkeysib-placeholder_brevo_key",
+                        "sender@example.com",
+                        "PaySplit"),
+                JSON_MAPPER);
+        BrevoEmailAdapter rawValid = new BrevoEmailAdapter(
+                new BrevoProperties(
+                        "https://api.brevo.com",
+                        "xkeysib-live-raw-key",
+                        "sender@example.com",
+                        "PaySplit"),
+                JSON_MAPPER);
+
+        assertThat(missingSender.isConfigured()).isFalse();
+        assertThat(placeholderKey.isConfigured()).isFalse();
+        assertThat(rawValid.isConfigured()).isTrue();
+    }
+
+    @Test
+    void routingProviderPrefersBrevoThenResendThenDevLog() {
+        BrevoEmailAdapter brevo = mock(BrevoEmailAdapter.class);
+        ResendEmailAdapter resend = mock(ResendEmailAdapter.class);
+        RoutingEmailProvider router = new RoutingEmailProvider(brevo, resend);
+        EmailMessage msg = new EmailMessage("user@example.com", "Hello", "<p>Hi</p>", "Hi", Map.of());
+
+        when(brevo.isConfigured()).thenReturn(true);
+        when(resend.isConfigured()).thenReturn(true);
+        router.send(msg);
+        verify(brevo).send(msg);
+        verify(resend, never()).send(msg);
+
+        when(brevo.isConfigured()).thenReturn(false);
+        router.send(msg);
+        verify(resend).send(msg);
+
+        when(resend.isConfigured()).thenReturn(false);
+        router.send(msg);
+    }
+}
