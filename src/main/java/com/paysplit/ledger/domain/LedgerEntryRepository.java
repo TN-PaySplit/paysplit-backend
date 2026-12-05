@@ -67,6 +67,12 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntryEntity, 
 
     boolean existsByAccountId(UUID accountId);
 
+    boolean existsByTransactionIdAndAccountIdIn(UUID transactionId, Collection<UUID> accountIds);
+
+    List<LedgerEntryEntity> findAllByTransactionIdIn(Collection<UUID> transactionIds);
+
+    List<LedgerEntryEntity> findAllByTransactionIdOrderByCreatedAtAsc(UUID transactionId);
+
     interface AccountBalanceProjection {
         UUID getAccountId();
 

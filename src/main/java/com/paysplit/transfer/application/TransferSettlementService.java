@@ -12,6 +12,7 @@ import com.paysplit.ledger.domain.LedgerAccountType;
 import com.paysplit.ledger.domain.LedgerDirection;
 import com.paysplit.ledger.domain.LedgerTransactionEntity;
 import com.paysplit.ledger.domain.LedgerTransactionType;
+import com.paysplit.notification.application.NotificationService;
 import com.paysplit.split.domain.SalaryDepositRepository;
 import com.paysplit.split.domain.SplitExecutionEntity;
 import com.paysplit.split.domain.SplitExecutionItemEntity;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +40,7 @@ public class TransferSettlementService {
     private final SalaryAccountRepository salaryAccountRepository;
     private final LedgerService ledgerService;
     private final AuditLogService auditLogService;
+    private NotificationService notificationService;
 
     public TransferSettlementService(
             ExternalTransferRepository externalTransferRepository,
@@ -54,6 +57,11 @@ public class TransferSettlementService {
         this.salaryAccountRepository = salaryAccountRepository;
         this.ledgerService = ledgerService;
         this.auditLogService = auditLogService;
+    }
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -235,6 +243,24 @@ public class TransferSettlementService {
                         "reason", reason != null ? reason : "Transfer failed"),
                 null,
                 "PaystackTransferReversal");
+
+        if (notificationService != null) {
+            String formatted = String.format(
+                    "₦%,d.%02d",
+                    transfer.getAmountMinor() / 100L,
+                    Math.abs(transfer.getAmountMinor() % 100L));
+            notificationService.createInAppNotification(
+                    transfer.getUserId(),
+                    "TRANSFER_FAILED",
+                    "Beneficiary payout reversed",
+                    "Transfer of "
+                            + formatted
+                            + " to "
+                            + transfer.getAccountNameSnapshot()
+                            + " was returned to your Salary Account.",
+                    "/split-history?execution=" + transfer.getExecutionId(),
+                    Map.of("transferId", transfer.getId().toString()));
+        }
     }
 
     @Transactional

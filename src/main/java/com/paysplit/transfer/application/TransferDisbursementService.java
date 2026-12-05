@@ -7,6 +7,7 @@ import com.paysplit.account.domain.TransferStatus;
 import com.paysplit.auth.domain.UserEntity;
 import com.paysplit.auth.domain.UserRepository;
 import com.paysplit.common.money.Money;
+import com.paysplit.notification.application.NotificationService;
 import com.paysplit.notification.domain.EmailProvider;
 import com.paysplit.notification.domain.EmailProvider.EmailMessage;
 import com.paysplit.split.domain.SplitExecutionEntity;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -36,6 +38,7 @@ public class TransferDisbursementService {
     private final PaymentProvider paymentProvider;
     private final TransferSettlementService transferSettlementService;
     private final EmailProvider emailProvider;
+    private NotificationService notificationService;
 
     public TransferDisbursementService(
             ExternalTransferRepository externalTransferRepository,
@@ -50,6 +53,11 @@ public class TransferDisbursementService {
         this.paymentProvider = paymentProvider;
         this.transferSettlementService = transferSettlementService;
         this.emailProvider = emailProvider;
+    }
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
     }
 
     public void dispatchInitiatedTransfers(UUID executionId) {
@@ -175,12 +183,30 @@ public class TransferDisbursementService {
                     + "</strong> across your configured destinations. Remaining salary balance: <strong>"
                     + formattedRemainder
                     + "</strong>.</p>";
-            emailProvider.send(new EmailMessage(
-                    user.getEmail(),
-                    subject,
-                    html,
-                    text,
-                    Map.of("category", "split-summary")));
+            if (notificationService != null) {
+                String notifType = execution.getStatus() == SplitExecutionStatus.COMPLETED
+                        ? "SPLIT_COMPLETED"
+                        : "SPLIT_PARTIAL";
+                notificationService.createInAppNotification(
+                        user.getId(),
+                        notifType,
+                        "Salary split " + statusLabel,
+                        "Allocated " + formattedAllocated + " across your destinations. Remainder: "
+                                + formattedRemainder + ".",
+                        "/split-history?execution=" + execution.getId(),
+                        Map.of(
+                                "executionId", execution.getId().toString(),
+                                "allocatedMinor", execution.getTotalAllocatedMinor()));
+            }
+            if (notificationService == null
+                    || notificationService.isEmailCategoryEnabled(user.getId(), "split-summary")) {
+                emailProvider.send(new EmailMessage(
+                        user.getEmail(),
+                        subject,
+                        html,
+                        text,
+                        Map.of("category", "split-summary")));
+            }
         } catch (RuntimeException ex) {
             LOG.warn("Unable to send split summary email executionId={}", execution.getId(), ex);
         }

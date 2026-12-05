@@ -13,6 +13,7 @@ import com.paysplit.ledger.domain.LedgerAccountType;
 import com.paysplit.ledger.domain.LedgerDirection;
 import com.paysplit.ledger.domain.LedgerTransactionEntity;
 import com.paysplit.ledger.domain.LedgerTransactionType;
+import com.paysplit.notification.application.NotificationService;
 import com.paysplit.split.domain.SalaryDepositEntity;
 import com.paysplit.split.domain.SalaryDepositRepository;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,7 @@ public class SalaryDepositService {
     private final SalaryAccountRepository salaryAccountRepository;
     private final LedgerService ledgerService;
     private final AuditLogService auditLogService;
+    private NotificationService notificationService;
 
     public SalaryDepositService(
             SalaryDepositRepository salaryDepositRepository,
@@ -42,6 +45,11 @@ public class SalaryDepositService {
         this.salaryAccountRepository = salaryAccountRepository;
         this.ledgerService = ledgerService;
         this.auditLogService = auditLogService;
+    }
+
+    @Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -134,6 +142,17 @@ public class SalaryDepositService {
                         "currency", normalizedCurrency),
                 null,
                 "PaystackWebhook");
+
+        if (notificationService != null) {
+            String formatted = String.format("₦%,d.%02d", amountMinor / 100L, Math.abs(amountMinor % 100L));
+            notificationService.createInAppNotification(
+                    userId,
+                    "SALARY_RECEIVED",
+                    "Salary deposit confirmed",
+                    "Confirmed " + formatted + " from " + cleanSender + " in your Salary Account.",
+                    "/transactions",
+                    Map.of("depositId", deposit.getId().toString(), "amountMinor", amountMinor));
+        }
 
         return deposit;
     }
