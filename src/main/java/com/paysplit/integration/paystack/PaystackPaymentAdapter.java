@@ -2,11 +2,14 @@ package com.paysplit.integration.paystack;
 
 import com.paysplit.account.domain.PaymentProvider;
 import com.paysplit.account.domain.TransferStatus;
+import com.paysplit.common.web.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,14 +18,19 @@ import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class PaystackPaymentAdapter implements PaymentProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(PaystackPaymentAdapter.class);
+    private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
     private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
             new ParameterizedTypeReference<>() {};
     private static final List<BankInfo> SANDBOX_NIGERIA_BANKS = List.of(
@@ -80,14 +88,24 @@ public class PaystackPaymentAdapter implements PaymentProvider {
                 "customer", customerCode,
                 "preferred_bank", preferredBank);
 
-        Map<String, Object> dvaRes = restClient
-                .post()
-                .uri("/dedicated_account")
-                .header("Authorization", "Bearer " + properties.secretKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(dvaReq)
-                .retrieve()
-                .body(MAP_TYPE);
+        Map<String, Object> dvaRes;
+        try {
+            dvaRes = restClient
+                    .post()
+                    .uri("/dedicated_account")
+                    .header("Authorization", "Bearer " + properties.secretKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(dvaReq)
+                    .retrieve()
+                    .body(MAP_TYPE);
+        } catch (RestClientResponseException ex) {
+            int statusCode = ex.getStatusCode().value();
+            if (isTestMode() && (statusCode == 403 || statusCode == 400)) {
+                LOG.warn("PAYSTACK_TEST_DVA_FALLBACK userId={} status={}", request.userId(), statusCode);
+                return simulateVirtualAccountWithCustomer(request, customerCode);
+            }
+            throw ex;
+        }
 
         Map<String, Object> dvaData = extractMap(dvaRes, "data");
         Map<String, Object> bankMap = extractMap(dvaData, "bank");
@@ -116,7 +134,7 @@ public class PaystackPaymentAdapter implements PaymentProvider {
         String country = "NG".equalsIgnoreCase(countryCode) ? "nigeria" : "nigeria";
         Map<String, Object> response = restClient
                 .get()
-                .uri("/bank?country=" + country + "&perPage=50")
+                .uri("/bank?country=" + country + "&perPage=100")
                 .header("Authorization", "Bearer " + properties.secretKey())
                 .retrieve()
                 .body(MAP_TYPE);
@@ -124,7 +142,8 @@ public class PaystackPaymentAdapter implements PaymentProvider {
         if (response == null || !(response.get("data") instanceof List<?> rawList)) {
             return SANDBOX_NIGERIA_BANKS;
         }
-        return rawList.stream()
+        Map<String, BankInfo> uniqueByCode = new LinkedHashMap<>();
+        rawList.stream()
                 .filter(Map.class::isInstance)
                 .map(item -> (Map<String, Object>) item)
                 .map(m -> new BankInfo(
@@ -132,24 +151,43 @@ public class PaystackPaymentAdapter implements PaymentProvider {
                         stringValue(m, "name"),
                         stringValue(m, "slug")))
                 .filter(b -> !b.code().isBlank() && !b.name().isBlank())
-                .toList();
+                .forEach(b -> uniqueByCode.putIfAbsent(b.code(), b));
+        List<BankInfo> banks = new ArrayList<>(uniqueByCode.values());
+        if (isTestMode() && !uniqueByCode.containsKey("001")) {
+            banks.add(0, new BankInfo("001", "Paystack Test Bank (Sandbox)", "test-bank"));
+        }
+        return List.copyOf(banks);
     }
 
     @Override
     public ResolvedAccount resolveBankAccount(String bankCode, String accountNumber) {
         if (!isConfigured()) {
             if ("0000000000".equals(accountNumber)) {
-                throw new IllegalArgumentException("Could not resolve account name for account number");
+                throw new ApiException(
+                        HttpStatus.UNPROCESSABLE_CONTENT,
+                        "BANK_ACCOUNT_RESOLUTION_FAILED",
+                        "Could not resolve account name for account number");
             }
             return new ResolvedAccount(accountNumber, "ADEKUNLE CHINEDUM OKAFOR", bankCode);
         }
 
-        Map<String, Object> response = restClient
-                .get()
-                .uri("/bank/resolve?account_number=" + accountNumber + "&bank_code=" + bankCode)
-                .header("Authorization", "Bearer " + properties.secretKey())
-                .retrieve()
-                .body(MAP_TYPE);
+        Map<String, Object> response;
+        try {
+            response = restClient
+                    .get()
+                    .uri("/bank/resolve?account_number=" + accountNumber + "&bank_code=" + bankCode)
+                    .header("Authorization", "Bearer " + properties.secretKey())
+                    .retrieve()
+                    .body(MAP_TYPE);
+        } catch (RestClientResponseException ex) {
+            String message = extractPaystackMessage(
+                    ex.getResponseBodyAsString(),
+                    "Could not resolve account name. Check bank and account number.");
+            throw new ApiException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "BANK_ACCOUNT_RESOLUTION_FAILED",
+                    message);
+        }
 
         Map<String, Object> data = extractMap(response, "data");
         return new ResolvedAccount(
@@ -262,14 +300,20 @@ public class PaystackPaymentAdapter implements PaymentProvider {
 
     private VirtualAccountDetails simulateVirtualAccount(VirtualAccountProvisionRequest request) {
         String hashHex = sha256Hex(request.userId());
+        return simulateVirtualAccountWithCustomer(request, "CUS_PS_" + hashHex.substring(0, 10));
+    }
+
+    private VirtualAccountDetails simulateVirtualAccountWithCustomer(
+            VirtualAccountProvisionRequest request, String customerCode) {
+        String hashHex = sha256Hex(request.userId());
         String numericPart = String.format("%08d", Math.abs(hashHex.substring(0, 8).hashCode()) % 100_000_000);
         String accountNumber = "90" + numericPart;
         String accountName = "PaySplit / " + request.firstName() + " " + request.lastName();
-        String customerCode = "CUS_PS_" + hashHex.substring(0, 10);
         String accountId = "DVA_PS_" + hashHex.substring(10, 20);
         LOG.info(
-                "PAYSTACK_SANDBOX_DVA_PROVISIONED userId={} bank='Wema Bank' account=******{}",
+                "PAYSTACK_SANDBOX_DVA_PROVISIONED userId={} customerCode={} bank='Wema Bank' account=******{}",
                 request.userId(),
+                customerCode,
                 accountNumber.substring(6));
         return new VirtualAccountDetails(
                 customerCode,
@@ -280,10 +324,30 @@ public class PaystackPaymentAdapter implements PaymentProvider {
                 true);
     }
 
+    private boolean isTestMode() {
+        return properties.secretKey() != null && properties.secretKey().startsWith("sk_test_");
+    }
+
     private boolean isConfigured() {
         return properties.secretKey() != null
                 && !properties.secretKey().isBlank()
                 && !properties.secretKey().startsWith("sk_test_placeholder");
+    }
+
+    private static String extractPaystackMessage(String responseBody, String fallback) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return fallback;
+        }
+        try {
+            JsonNode root = JSON_MAPPER.readTree(responseBody);
+            String message = root.path("message").asString("");
+            if (!message.isBlank()) {
+                return message;
+            }
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+        return fallback;
     }
 
     @SuppressWarnings("unchecked")
