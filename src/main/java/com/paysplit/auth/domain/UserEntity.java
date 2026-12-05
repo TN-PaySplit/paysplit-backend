@@ -142,6 +142,15 @@ public class UserEntity {
         this.updatedAt = Instant.now();
     }
 
+    public void updateIdentityFields(
+            String firstName, String lastName, String phoneNumber, String timezone) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.phoneNumber = phoneNumber;
+        this.timezone = timezone;
+        this.updatedAt = Instant.now();
+    }
+
     public UserRole getRole() {
         return role;
     }

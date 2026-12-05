@@ -20,6 +20,8 @@ public interface ExternalTransferRepository extends JpaRepository<ExternalTransf
 
     List<ExternalTransferEntity> findAllByExecutionIdOrderByCreatedAtAsc(UUID executionId);
 
+    List<ExternalTransferEntity> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
+
     List<ExternalTransferEntity> findAllByExecutionIdAndStatusOrderByCreatedAtAsc(
             UUID executionId, TransferStatus status);
 
