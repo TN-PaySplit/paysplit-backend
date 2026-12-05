@@ -39,4 +39,6 @@ public interface SplitExecutionRepository extends JpaRepository<SplitExecutionEn
 
     long countByUserIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
             UUID userId, Instant fromInclusive, Instant toExclusive);
+
+    List<SplitExecutionEntity> findAllBySalaryDepositIdIn(Collection<UUID> depositIds);
 }

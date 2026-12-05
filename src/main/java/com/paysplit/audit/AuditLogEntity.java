@@ -98,6 +98,10 @@ public class AuditLogEntity {
         return metadata;
     }
 
+    public String getIpAddress() {
+        return ipAddress;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
