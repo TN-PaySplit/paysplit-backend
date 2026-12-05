@@ -25,6 +25,9 @@ public class GlobalExceptionHandler {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
         detail.setTitle(ex.getStatus().getReasonPhrase());
         detail.setProperty("code", ex.getCode());
+        if (ex.getProperties() != null && !ex.getProperties().isEmpty()) {
+            ex.getProperties().forEach(detail::setProperty);
+        }
         detail.setProperty("timestamp", Instant.now().toString());
         detail.setProperty("traceId", UUID.randomUUID().toString());
         return detail;

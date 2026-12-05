@@ -12,3 +12,5 @@ logging:
 paysplit:
   jwt:
     secret: paysplit-unit-and-integration-test-signing-secret-32-bytes
+  scheduling:
+    enabled: false
