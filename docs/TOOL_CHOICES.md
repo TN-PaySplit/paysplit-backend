@@ -20,5 +20,5 @@ This living document records and justifies every language, framework, sandbox, d
 - **Isolated Admin Console & Test Pay-In Engine:** Strictly RBAC-isolated `/api/v1/admin/**` endpoints supporting platform KPIs, customer compliance review/suspension (with refresh-token family revocation), global transactions, immutable `audit_logs`, webhook triage, and idempotent `admin_test_payins` simulation.
 
 ## Hosting & Observability
-- **Vercel Free Tier** (frontend) + **Koyeb Free Tier** (backend Docker image tuned with `-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC`) + **Supabase Free Tier** (PostgreSQL).
+- **Vercel Free Tier** (frontend) + **Koyeb Free Tier** (backend Docker image using extracted Spring Boot `jarmode=tools` JAR layout, bounded Hibernate query plan cache, and `-Xms32m -Xmx128m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=24m -Xss256k -XX:TieredStopAtLevel=1 -XX:+UseSerialGC`) + **Supabase Free Tier** (PostgreSQL).
 - **OpenAPI 3.1 (`springdoc-openapi` 3.2.1 + `openapi-typescript`):** Single source of truth linking backend controllers to frontend TypeScript types.

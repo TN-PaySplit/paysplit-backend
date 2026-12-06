@@ -1,7 +1,9 @@
 # PaySplit Backend (`TN-PaySplit/paysplit-backend`)
 
-Production-grade Java 21 / Spring Boot 4.2.0 REST API powering **PaySplit** — an automated personal-finance salary-splitter backed by a double-entry ledger, priority split engine, Paystack virtual accounts & transfers, Dojah Nigeria KYC + liveness, OpenPDF receipts & statements, in-app notifications, Resend transactional emails, and an isolated Admin operations console.
+Production-grade Java 21 / Spring Boot 4.2.0 REST API powering **PaySplit** — an automated personal-finance salary-splitter backed by a double-entry ledger, priority split engine, Paystack virtual accounts & transfers, Dojah Nigeria KYC + liveness, OpenPDF receipts & statements, in-app notifications, Brevo transactional emails (with Resend fallback), and an isolated Admin operations console.
 
+- **Live API (Koyeb):** https://paysplit-api.cloud.mistral.run
+- **Live Swagger UI:** https://paysplit-api.cloud.mistral.run/swagger-ui.html
 - **Frontend Repository:** [`TN-PaySplit/paysplit-frontend`](https://github.com/TN-PaySplit/paysplit-frontend)
 - **Architecture & Decisions:** [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/), and [`docs/TOOL_CHOICES.md`](docs/TOOL_CHOICES.md)
 
@@ -45,5 +47,6 @@ Production-grade Java 21 / Spring Boot 4.2.0 REST API powering **PaySplit** — 
   ```
 
 ## Deployment (Koyeb Free Tier + Supabase)
-- Build and run via the included multi-stage [`Dockerfile`](Dockerfile) tuned for 512 MB RAM (`-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC`).
+- Build and run via the included multi-stage [`Dockerfile`](Dockerfile) using Spring Boot extracted-JAR layout (`jarmode=tools`) tuned for 512 MB RAM (`-Xms32m -Xmx128m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=24m -Xss256k -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExitOnOutOfMemoryError`).
+- Configure Koyeb HTTP health check on `/actuator/health/liveness` (`port 8080`, `grace_period 90s`).
 - Set `SPRING_PROFILES_ACTIVE=prod` and point `DATABASE_URL` to Supabase's **Session Pooler (`:5432`)**, never Transaction Pooler (`:6543`).
