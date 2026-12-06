@@ -78,4 +78,61 @@ class SplitSchedulerJobsTest {
 
         verify(settlementService).settleTransferSuccess("split-exec-item-1", "TRF_OK_1", "Settled");
     }
+
+    @Test
+    void reconcilePendingTransfersRedispatchesRetryingTransferWithoutProviderRef() throws Exception {
+        ExternalTransferRepository transferRepository = mock(ExternalTransferRepository.class);
+        SplitExecutionRepository executionRepository = mock(SplitExecutionRepository.class);
+        SalaryAccountRepository salaryAccountRepository = mock(SalaryAccountRepository.class);
+        UserRepository userRepository = mock(UserRepository.class);
+        PaymentProvider paymentProvider = mock(PaymentProvider.class);
+        TransferSettlementService settlementService = mock(TransferSettlementService.class);
+        EmailProvider emailProvider = mock(EmailProvider.class);
+
+        TransferDisbursementService disbursementService = new TransferDisbursementService(
+                transferRepository,
+                executionRepository,
+                userRepository,
+                paymentProvider,
+                settlementService,
+                emailProvider);
+
+        SplitSchedulerJobs jobs = new SplitSchedulerJobs(
+                transferRepository,
+                executionRepository,
+                salaryAccountRepository,
+                userRepository,
+                disbursementService,
+                settlementService,
+                emailProvider);
+
+        ExternalTransferEntity retrying = new ExternalTransferEntity(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "split-exec-item-retry",
+                "PAYSTACK",
+                "001",
+                "Paystack Test Bank (Sandbox)",
+                "0000000000",
+                "TEST ACCOUNT",
+                "Split",
+                150_000_00L,
+                "NGN",
+                UUID.randomUUID());
+        Field statusField = ExternalTransferEntity.class.getDeclaredField("status");
+        statusField.setAccessible(true);
+        statusField.set(retrying, TransferStatus.RETRYING);
+
+        when(transferRepository.findAllByStatusInAndUpdatedAtBefore(anyList(), any(Instant.class)))
+                .thenReturn(List.of(retrying));
+        when(paymentProvider.initiateTransfer(any()))
+                .thenReturn(new TransferResponse("PS_TRF_TEST_split-exec-item-retry", TransferStatus.SUCCESS, "OK"));
+
+        jobs.reconcilePendingTransfers();
+
+        verify(settlementService).settleTransferSuccess(
+                "split-exec-item-retry", "PS_TRF_TEST_split-exec-item-retry", "OK");
+    }
 }
