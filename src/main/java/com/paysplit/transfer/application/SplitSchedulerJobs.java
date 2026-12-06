@@ -7,6 +7,7 @@ import com.paysplit.account.domain.SalaryAccountStatus;
 import com.paysplit.account.domain.TransferStatus;
 import com.paysplit.auth.domain.UserEntity;
 import com.paysplit.auth.domain.UserRepository;
+import com.paysplit.notification.application.PaySplitEmailTemplates;
 import com.paysplit.notification.domain.EmailProvider;
 import com.paysplit.notification.domain.EmailProvider.EmailMessage;
 import com.paysplit.split.domain.SplitExecutionEntity;
@@ -25,6 +26,8 @@ import java.util.Map;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -42,6 +45,7 @@ public class SplitSchedulerJobs {
     private final TransferDisbursementService transferDisbursementService;
     private final TransferSettlementService transferSettlementService;
     private final EmailProvider emailProvider;
+    private String frontendUrl = "https://my-paysplit.vercel.app";
 
     public SplitSchedulerJobs(
             ExternalTransferRepository externalTransferRepository,
@@ -58,6 +62,12 @@ public class SplitSchedulerJobs {
         this.transferDisbursementService = transferDisbursementService;
         this.transferSettlementService = transferSettlementService;
         this.emailProvider = emailProvider;
+    }
+
+    @Autowired(required = false)
+    public void setFrontendUrl(
+            @Value("${paysplit.frontend-url:https://my-paysplit.vercel.app}") String frontendUrl) {
+        this.frontendUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
     }
 
     @Scheduled(fixedDelayString = "PT5M")
@@ -130,21 +140,26 @@ public class SplitSchedulerJobs {
                     account.getExpectedSalaryDay().intValue(), zone, today);
             if (ChronoUnit.DAYS.between(today, nextPayday) == 2L) {
                 try {
+                    String firstName = firstNameOrFallback(user);
+                    String expectedPayday = nextPayday.toString();
+                    String appUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
+                    String rulesUrl = appUrl + "/split-rules";
                     emailProvider.send(new EmailMessage(
                             user.getEmail(),
                             "Upcoming salary reminder — review your PaySplit rules",
-                            "<p>Hi "
-                                    + user.getFirstName()
-                                    + ",</p><p>Your expected payday is <strong>"
-                                    + nextPayday
-                                    + "</strong>. Your active split rules will run "
-                                    + "automatically once a deposit is confirmed.</p>",
+                            PaySplitEmailTemplates.salaryReminder(
+                                    firstName, expectedPayday, rulesUrl, appUrl),
                             "Hi "
-                                    + user.getFirstName()
+                                    + firstName
                                     + ", your expected payday is "
-                                    + nextPayday
+                                    + expectedPayday
                                     + ". Review your active split rules before payday.",
-                            Map.of("category", "salary-reminder")));
+                            Map.of("category", "salary-reminder"),
+                            Map.of(
+                                    "firstName", firstName,
+                                    "expectedPayday", expectedPayday,
+                                    "rulesUrl", rulesUrl,
+                                    "appUrl", appUrl)));
                 } catch (RuntimeException ex) {
                     LOG.warn("Failed sending payday reminder userId={}", user.getId(), ex);
                 }
@@ -179,30 +194,43 @@ public class SplitSchedulerJobs {
                 continue;
             }
             try {
+                String firstName = firstNameOrFallback(user);
+                String monthLabel = previousMonth.toString();
                 String formatted = String.format(
                         "₦%,d.%02d", totalAllocatedMinor / 100L, Math.abs(totalAllocatedMinor % 100L));
+                String appUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
+                String dashboardUrl = appUrl + "/dashboard";
                 emailProvider.send(new EmailMessage(
                         user.getEmail(),
-                        "Your " + previousMonth + " PaySplit monthly summary",
-                        "<p>Hi "
-                                + user.getFirstName()
-                                + ",</p><p>Last month PaySplit completed <strong>"
-                                + splitCount
-                                + "</strong> split run(s) totaling <strong>"
-                                + formatted
-                                + "</strong>.</p>",
+                        "Your " + monthLabel + " PaySplit monthly summary",
+                        PaySplitEmailTemplates.monthlySummary(
+                                firstName, monthLabel, splitCount, formatted, dashboardUrl, appUrl),
                         "Hi "
-                                + user.getFirstName()
+                                + firstName
                                 + ", last month PaySplit completed "
                                 + splitCount
                                 + " split run(s) totaling "
                                 + formatted
                                 + ".",
-                        Map.of("category", "monthly-summary")));
+                        Map.of("category", "monthly-summary"),
+                        Map.of(
+                                "firstName", firstName,
+                                "monthLabel", monthLabel,
+                                "splitCount", String.valueOf(splitCount),
+                                "totalAllocated", formatted,
+                                "dashboardUrl", dashboardUrl,
+                                "appUrl", appUrl)));
             } catch (RuntimeException ex) {
                 LOG.warn("Failed sending monthly summary userId={}", user.getId(), ex);
             }
         }
+    }
+
+    private static String firstNameOrFallback(UserEntity user) {
+        if (user == null || user.getFirstName() == null || user.getFirstName().isBlank()) {
+            return "there";
+        }
+        return user.getFirstName().trim();
     }
 
     private static ZoneId parseZone(String raw) {

@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,10 +53,22 @@ public class BrevoEmailAdapter {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sender", Map.of("name", senderName, "email", properties.senderEmail().trim()));
         payload.put("to", List.of(Map.of("email", message.to())));
-        payload.put("subject", message.subject());
-        payload.put("htmlContent", message.htmlBody());
-        if (message.textBody() != null && !message.textBody().isBlank()) {
-            payload.put("textContent", message.textBody());
+
+        Long templateId = resolveTemplateId(message.tags());
+        if (templateId != null) {
+            payload.put("templateId", templateId);
+            if (message.subject() != null && !message.subject().isBlank()) {
+                payload.put("subject", message.subject());
+            }
+            if (!message.templateParams().isEmpty()) {
+                payload.put("params", message.templateParams());
+            }
+        } else {
+            payload.put("subject", message.subject());
+            payload.put("htmlContent", message.htmlBody());
+            if (message.textBody() != null && !message.textBody().isBlank()) {
+                payload.put("textContent", message.textBody());
+            }
         }
 
         restClient
@@ -68,7 +81,27 @@ public class BrevoEmailAdapter {
                 .retrieve()
                 .toBodilessEntity();
 
-        LOG.info("BREVO_EMAIL_DISPATCHED to={} subject='{}'", message.to(), message.subject());
+        LOG.info(
+                "BREVO_EMAIL_DISPATCHED to={} templateId={} subject='{}'",
+                message.to(),
+                templateId != null ? templateId : "inline",
+                message.subject());
+    }
+
+    Long resolveTemplateId(Map<String, String> tags) {
+        if (tags == null || tags.isEmpty() || properties.templates().isEmpty()) {
+            return null;
+        }
+        String category = tags.get("category");
+        if (category == null || category.isBlank()) {
+            return null;
+        }
+        String normalized = category.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+        Long id = properties.templates().get(normalized);
+        if (id == null) {
+            id = properties.templates().get(category.trim());
+        }
+        return (id != null && id > 0L) ? id : null;
     }
 
     String resolveApiKey(String raw) {

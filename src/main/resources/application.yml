@@ -63,6 +63,12 @@ paysplit:
     api-key: ${BREVO_API_KEY:}
     sender-email: ${BREVO_SENDER_EMAIL:}
     sender-name: ${BREVO_SENDER_NAME:PaySplit}
+    templates:
+      email-verification: ${BREVO_TEMPLATE_EMAIL_VERIFICATION:1}
+      password-reset: ${BREVO_TEMPLATE_PASSWORD_RESET:2}
+      split-summary: ${BREVO_TEMPLATE_SPLIT_SUMMARY:3}
+      salary-reminder: ${BREVO_TEMPLATE_SALARY_REMINDER:4}
+      monthly-summary: ${BREVO_TEMPLATE_MONTHLY_SUMMARY:5}
   dojah:
     base-url: ${DOJAH_BASE_URL:https://sandbox.dojah.io}
     app-id: ${DOJAH_APP_ID:}

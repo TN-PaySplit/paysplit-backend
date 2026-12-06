@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.paysplit.integration.email.RoutingEmailProvider;
 import com.paysplit.integration.resend.ResendEmailAdapter;
+import com.paysplit.notification.application.PaySplitEmailTemplates;
 import com.paysplit.notification.domain.EmailProvider.EmailMessage;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -121,5 +122,66 @@ class BrevoEmailAdapterTest {
 
         when(resend.isConfigured()).thenReturn(false);
         router.send(msg);
+    }
+
+    @Test
+    void sendsBrevoTemplateIdAndParamsWhenCategoryTemplateIsConfigured() throws Exception {
+        AtomicReference<Map<String, Object>> receivedBody = new AtomicReference<>();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v3/smtp/email", exchange -> {
+            byte[] bytes = exchange.getRequestBody().readAllBytes();
+            receivedBody.set(JSON_MAPPER.readValue(new String(bytes, StandardCharsets.UTF_8), MAP_TYPE));
+            byte[] response = "{\"messageId\":\"<tpl@brevo>\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(201, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            BrevoEmailAdapter adapter = new BrevoEmailAdapter(
+                    new BrevoProperties(
+                            baseUrl,
+                            "xkeysib-live-raw-key",
+                            "sender@example.com",
+                            "PaySplit",
+                            Map.of("email-verification", 1L)),
+                    JSON_MAPPER);
+
+            adapter.send(new EmailMessage(
+                    "ada@example.com",
+                    "Verify your PaySplit email address",
+                    "<p>Fallback</p>",
+                    "Fallback",
+                    Map.of("category", "email_verification"),
+                    Map.of("firstName", "Ada", "otp", "654321", "expiresMinutes", 15)));
+
+            assertThat(receivedBody.get()).containsEntry("templateId", 1);
+            assertThat(receivedBody.get()).doesNotContainKey("htmlContent");
+            assertThat(receivedBody.get()).doesNotContainKey("textContent");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> params = (Map<String, Object>) receivedBody.get().get("params");
+            assertThat(params).containsEntry("firstName", "Ada");
+            assertThat(params).containsEntry("otp", "654321");
+            assertThat(params).containsEntry("expiresMinutes", 15);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void paysplitEmailTemplatesRenderBrandedMarkupAndEscapeHtml() {
+        String html = PaySplitEmailTemplates.emailVerification(
+                "<script>Ada</script>", "123456", 15, "https://my-paysplit.vercel.app/");
+
+        assertThat(html).contains("#0F172A");
+        assertThat(html).contains("#33A7F5");
+        assertThat(html).contains("123456");
+        assertThat(html).contains("&lt;script&gt;Ada&lt;/script&gt;");
+        assertThat(html).doesNotContain("<script>");
+        assertThat(html).contains("https://my-paysplit.vercel.app/verify-email");
     }
 }
