@@ -188,5 +188,6 @@ class BrevoEmailAdapterTest {
         assertThat(html).doesNotContain("<script>");
         assertThat(html).doesNotContain("<a href=");
         assertThat(html).doesNotContain("vercel.app");
+        assertThat(html.length()).isLessThan(1200);
     }
 }
