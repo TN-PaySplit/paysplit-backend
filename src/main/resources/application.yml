@@ -12,12 +12,16 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+        query:
+          plan_cache_max_size: 64
+          plan_cache_parameter_metadata_max_size: 32
   datasource:
     hikari:
-      maximum-pool-size: 5
+      maximum-pool-size: 4
       minimum-idle: 1
+      idle-timeout: 300000
+      keepalive-time: 180000
       connection-timeout: 15000
-      keepalive-time: 300000
       max-lifetime: 600000
   flyway:
     enabled: true

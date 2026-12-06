@@ -122,7 +122,10 @@ public class TransferDisbursementService {
     }
 
     public void reconcileSingleTransfer(ExternalTransferEntity transfer) {
-        if (transfer.getStatus() == TransferStatus.INITIATED) {
+        if (transfer.getStatus() == TransferStatus.INITIATED
+                || (transfer.getStatus() == TransferStatus.RETRYING
+                        && (transfer.getProviderReference() == null
+                                || transfer.getProviderReference().isBlank()))) {
             dispatchSingleTransfer(transfer);
             return;
         }
