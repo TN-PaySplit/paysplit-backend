@@ -50,8 +50,10 @@ public class BrevoEmailAdapter {
                 ? "PaySplit"
                 : properties.senderName().trim();
 
+        Map<String, Object> sender = Map.of("name", senderName, "email", properties.senderEmail().trim());
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("sender", Map.of("name", senderName, "email", properties.senderEmail().trim()));
+        payload.put("sender", sender);
+        payload.put("replyTo", sender);
         payload.put("to", List.of(Map.of("email", message.to())));
 
         Long templateId = resolveTemplateId(message.tags());

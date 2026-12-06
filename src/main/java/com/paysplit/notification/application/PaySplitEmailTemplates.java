@@ -24,47 +24,39 @@ public final class PaySplitEmailTemplates {
     public static String emailVerification(String firstName, String otp, int expiresMinutes, String appUrl) {
         String safeName = escapeHtml(safeDisplayName(firstName));
         String safeOtp = escapeHtml(otp);
-        String verifyUrl = escapeHtml(normalizeAppUrl(appUrl) + "/verify-email");
-        String body = "<p style=\"margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#414141;\">"
-                + "Use the 6-digit verification code below to confirm your email address and unlock "
-                + "KYC verification and salary account setup.</p>"
+        String body = "<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#374151;\">"
+                + "Enter the 6-digit verification code below in PaySplit to confirm your email address.</p>"
                 + otpHighlightCard("Verification Code", safeOtp)
-                + "<p style=\"margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#5F5F5F;\">"
-                + "This code expires in <strong style=\"color:#000000;\">"
+                + "<p style=\"margin:0;font-size:13px;line-height:1.5;color:#6B7280;\">"
+                + "This code expires in <strong>"
                 + expiresMinutes
-                + " minutes</strong>. Never share this code with anyone.</p>"
-                + ctaButton("Verify Email", verifyUrl);
+                + " minutes</strong>. If you did not create a PaySplit account, you can safely ignore this email.</p>";
         return wrapEmail(
                 "#EBF6FE",
                 "#1F6493",
                 "Email Verification",
-                "Welcome to PaySplit, " + safeName + "!",
-                body,
-                appUrl);
+                "Hi " + safeName + ", confirm your email",
+                body);
     }
 
     public static String passwordReset(String firstName, String otp, int expiresMinutes, String appUrl) {
         String safeName = escapeHtml(safeDisplayName(firstName));
         String safeOtp = escapeHtml(otp);
-        String resetUrl = escapeHtml(normalizeAppUrl(appUrl) + "/reset-password");
-        String body = "<p style=\"margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#414141;\">"
+        String body = "<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#374151;\">"
                 + "Hi "
                 + safeName
-                + ", we received a request to reset your PaySplit password. Enter the 6-digit code "
-                + "below to choose a new password.</p>"
+                + ", enter the 6-digit code below in PaySplit to set a new password.</p>"
                 + otpHighlightCard("Password Reset Code", safeOtp)
-                + "<p style=\"margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#5F5F5F;\">"
-                + "Expires in <strong style=\"color:#000000;\">"
+                + "<p style=\"margin:0;font-size:13px;line-height:1.5;color:#6B7280;\">"
+                + "This code expires in <strong>"
                 + expiresMinutes
-                + " minutes</strong>. If you didn&apos;t request this reset, you can safely ignore this email.</p>"
-                + ctaButton("Reset Password", resetUrl);
+                + " minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>";
         return wrapEmail(
                 "#FFF6EC",
                 "#B45309",
-                "Security Notice",
-                "Reset your password",
-                body,
-                appUrl);
+                "Password Reset",
+                "Reset your PaySplit password",
+                body);
     }
 
     public static String splitSummary(
@@ -80,58 +72,47 @@ public final class PaySplitEmailTemplates {
         String safeTrigger = escapeHtml(triggerType);
         String safeAllocated = escapeHtml(allocatedAmount);
         String safeRemainder = escapeHtml(remainderAmount);
-        String safeHistory = escapeHtml(historyUrl);
-        String body = "<p style=\"margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#414141;\">"
+        String body = "<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#374151;\">"
                 + "Hi "
                 + safeName
-                + ", PaySplit processed your salary split (<strong style=\"color:#000000;\">"
+                + ", PaySplit processed your salary split (<strong>"
                 + safeTrigger
                 + "</strong>) across your configured destinations.</p>"
-                + twoColumnKpi(
-                        "Total Allocated", safeAllocated, "Remaining Salary", safeRemainder)
-                + "<p style=\"margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#5F5F5F;\">"
-                + "Inspect individual wallet allocations, external payouts, and double-entry ledger "
-                + "receipts anytime in Split History.</p>"
-                + ctaButton("View Split History", safeHistory);
+                + kpiSummaryBox("Total Allocated", safeAllocated, "Remaining Salary", safeRemainder)
+                + "<p style=\"margin:0;font-size:13px;line-height:1.5;color:#6B7280;\">"
+                + "Open Split History in your PaySplit app to view wallet allocations, payouts, and receipts.</p>";
         return wrapEmail(
                 "#EBF9EE",
                 "#15803D",
-                "Salary Split &bull; " + safeStatus,
+                "Salary Split &middot; " + safeStatus,
                 "Your salary distribution summary",
-                body,
-                appUrl);
+                body);
     }
 
     public static String salaryReminder(
             String firstName, String expectedPayday, String rulesUrl, String appUrl) {
         String safeName = escapeHtml(safeDisplayName(firstName));
         String safePayday = escapeHtml(expectedPayday);
-        String safeRules = escapeHtml(rulesUrl);
-        String body = "<p style=\"margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#414141;\">"
+        String body = "<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#374151;\">"
                 + "Hi "
                 + safeName
-                + ", your expected salary date is right around the corner.</p>"
-                + "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "width=\"100%\" style=\"background-color:#EBF6FE;border:1px solid #C2E5FC;"
-                + "border-radius:14px;margin:0 0 18px 0;\"><tr><td style=\"padding:16px 18px;\">"
+                + ", your expected salary date is approaching.</p>"
+                + "<div style=\"background-color:#EBF6FE;border:1px solid #C2E5FC;border-radius:12px;"
+                + "padding:16px;margin:0 0 16px 0;\">"
                 + "<div style=\"font-size:11px;font-weight:600;color:#1F6493;margin-bottom:4px;\">"
                 + "Expected Payday</div>"
-                + "<div style=\"font-size:20px;font-weight:700;color:#000000;"
-                + "font-variant-numeric:tabular-nums;\">"
+                + "<div style=\"font-size:18px;font-weight:700;color:#111827;\">"
                 + safePayday
-                + "</div></td></tr></table>"
-                + "<p style=\"margin:0 0 8px 0;font-size:13px;line-height:1.6;color:#5F5F5F;\">"
-                + "<strong style=\"color:#000000;\">Note:</strong> Your expected payday is a schedule "
-                + "estimate based on your preferences — automated split rules only execute once an "
-                + "incoming salary deposit is confirmed.</p>"
-                + ctaButton("Review Split Rules", safeRules);
+                + "</div></div>"
+                + "<p style=\"margin:0;font-size:13px;line-height:1.5;color:#6B7280;\">"
+                + "This is a schedule estimate based on your settings. Automated split rules only run "
+                + "once an incoming deposit is confirmed. Review your rules anytime in the PaySplit app.</p>";
         return wrapEmail(
                 "#EBF6FE",
                 "#1F6493",
                 "Payday Reminder",
                 "Your expected payday is coming up",
-                body,
-                appUrl);
+                body);
     }
 
     public static String monthlySummary(
@@ -144,27 +125,21 @@ public final class PaySplitEmailTemplates {
         String safeName = escapeHtml(safeDisplayName(firstName));
         String safeMonth = escapeHtml(monthLabel);
         String safeTotal = escapeHtml(totalAllocated);
-        String safeDashboard = escapeHtml(dashboardUrl);
-        String body = "<p style=\"margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#414141;\">"
+        String body = "<p style=\"margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#374151;\">"
                 + "Hi "
                 + safeName
-                + ", here is a summary of your automated PaySplit salary distributions for "
-                + "<strong style=\"color:#000000;\">"
+                + ", here is your automated PaySplit distribution summary for <strong>"
                 + safeMonth
                 + "</strong>.</p>"
-                + twoColumnKpi(
-                        "Total Distributed", safeTotal, "Completed Runs", String.valueOf(splitCount))
-                + "<p style=\"margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#5F5F5F;\">"
-                + "Open your dashboard to inspect wallet balances, downloadable receipts, and "
-                + "cash-flow breakdowns.</p>"
-                + ctaButton("Open Dashboard", safeDashboard);
+                + kpiSummaryBox("Total Distributed", safeTotal, "Completed Runs", String.valueOf(splitCount))
+                + "<p style=\"margin:0;font-size:13px;line-height:1.5;color:#6B7280;\">"
+                + "Open your PaySplit dashboard anytime to view wallet balances and downloadable receipts.</p>";
         return wrapEmail(
                 "#EBF6FE",
                 "#1F6493",
-                "Monthly Digest",
-                "Your " + safeMonth + " Summary",
-                body,
-                appUrl);
+                "Monthly Summary",
+                "Your " + safeMonth + " summary",
+                body);
     }
 
     static String escapeHtml(String raw) {
@@ -183,52 +158,34 @@ public final class PaySplitEmailTemplates {
     }
 
     private static String otpHighlightCard(String label, String otp) {
-        return "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "width=\"100%\" style=\"background-color:#EBF6FE;border:1px solid #C2E5FC;"
-                + "border-radius:14px;margin:0 0 18px 0;\"><tr><td align=\"center\" "
-                + "style=\"padding:20px 16px;\">"
+        return "<div style=\"background-color:#EBF6FE;border:1px solid #C2E5FC;border-radius:12px;"
+                + "padding:18px;text-align:center;margin:0 0 16px 0;\">"
                 + "<div style=\"font-size:11px;font-weight:600;color:#1F6493;"
-                + "text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;\">"
+                + "text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;\">"
                 + label
                 + "</div>"
-                + "<div style=\"font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,"
-                + "monospace;font-size:32px;font-weight:700;letter-spacing:0.22em;color:#0F172A;"
-                + "font-variant-numeric:tabular-nums;\">"
+                + "<div style=\"font-family:Consolas,Menlo,monospace;font-size:30px;font-weight:700;"
+                + "letter-spacing:0.2em;color:#0F172A;\">"
                 + otp
-                + "</div></td></tr></table>";
+                + "</div></div>";
     }
 
-    private static String twoColumnKpi(
+    private static String kpiSummaryBox(
             String leftLabel, String leftValue, String rightLabel, String rightValue) {
-        return "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "width=\"100%\" style=\"margin:0 0 18px 0;\"><tr>"
-                + "<td width=\"49%\" style=\"background-color:#EBF6FE;border:1px solid #C2E5FC;"
-                + "border-radius:14px;padding:16px;\">"
-                + "<div style=\"font-size:11px;font-weight:600;color:#1F6493;margin-bottom:4px;\">"
+        return "<div style=\"background-color:#EBF6FE;border:1px solid #C2E5FC;border-radius:12px;"
+                + "padding:14px 16px;margin:0 0 16px 0;\">"
+                + "<div style=\"margin-bottom:10px;\">"
+                + "<div style=\"font-size:11px;font-weight:600;color:#1F6493;margin-bottom:2px;\">"
                 + leftLabel
-                + "</div><div style=\"font-size:20px;font-weight:700;color:#000000;"
-                + "font-variant-numeric:tabular-nums;\">"
+                + "</div><div style=\"font-size:18px;font-weight:700;color:#111827;\">"
                 + leftValue
-                + "</div></td><td width=\"2%\"></td>"
-                + "<td width=\"49%\" style=\"background-color:#FBFBFB;border:1px solid #EBEBEB;"
-                + "border-radius:14px;padding:16px;\">"
-                + "<div style=\"font-size:11px;font-weight:600;color:#5F5F5F;margin-bottom:4px;\">"
+                + "</div></div>"
+                + "<div style=\"border-top:1px solid #C2E5FC;padding-top:10px;\">"
+                + "<div style=\"font-size:11px;font-weight:600;color:#1F6493;margin-bottom:2px;\">"
                 + rightLabel
-                + "</div><div style=\"font-size:20px;font-weight:700;color:#000000;"
-                + "font-variant-numeric:tabular-nums;\">"
+                + "</div><div style=\"font-size:18px;font-weight:700;color:#111827;\">"
                 + rightValue
-                + "</div></td></tr></table>";
-    }
-
-    private static String ctaButton(String label, String href) {
-        return "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "style=\"margin:24px 0 6px 0;\"><tr><td style=\"background-color:#33A7F5;"
-                + "border-radius:12px;\"><a href=\""
-                + href
-                + "\" style=\"display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;"
-                + "color:#FFFFFF;text-decoration:none;\">"
-                + label
-                + "</a></td></tr></table>";
+                + "</div></div></div>";
     }
 
     private static String wrapEmail(
@@ -236,57 +193,42 @@ public final class PaySplitEmailTemplates {
             String badgeColor,
             String badgeText,
             String title,
-            String bodyHtml,
-            String appUrl) {
-        String safeAppUrl = escapeHtml(normalizeAppUrl(appUrl));
-        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" />"
-                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />"
+            String bodyHtml) {
+        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\">"
                 + "<title>"
                 + title
                 + "</title></head>"
-                + "<body style=\"margin:0;padding:0;background-color:#F5F7FA;font-family:'Inter',"
-                + "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
-                + "color:#111827;-webkit-font-smoothing:antialiased;\">"
-                + "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "width=\"100%\" style=\"background-color:#F5F7FA;padding:32px 16px;\">"
-                + "<tr><td align=\"center\">"
-                + "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "width=\"100%\" style=\"max-width:560px;background-color:#FFFFFF;"
-                + "border:1px solid #EBEBEB;border-radius:20px;overflow:hidden;\">"
-                + "<tr><td style=\"background-color:#0F172A;padding:22px 28px;\">"
-                + "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
-                + "width=\"100%\"><tr><td style=\"vertical-align:middle;\">"
-                + "<span style=\"display:inline-block;width:12px;height:12px;"
+                + "<body style=\"margin:0;background-color:#F5F7FA;padding:24px 16px;"
+                + "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+                + "color:#111827;\">"
+                + "<div style=\"max-width:520px;margin:0 auto;background-color:#FFFFFF;"
+                + "border:1px solid #EBEBEB;border-radius:16px;overflow:hidden;\">"
+                + "<div style=\"background-color:#0F172A;padding:18px 24px;\">"
+                + "<span style=\"display:inline-block;width:10px;height:10px;"
                 + "background-color:#33A7F5;border-radius:3px;vertical-align:middle;"
                 + "margin-right:8px;\"></span>"
-                + "<span style=\"font-size:18px;font-weight:700;letter-spacing:-0.02em;"
-                + "color:#FFFFFF;vertical-align:middle;\">PaySplit</span>"
-                + "</td><td align=\"right\" style=\"vertical-align:middle;\">"
-                + "<span style=\"font-size:11px;font-weight:500;color:#94A3B8;\">"
-                + "Automated Salary Distribution</span></td></tr></table></td></tr>"
-                + "<tr><td style=\"padding:28px;\">"
-                + "<div style=\"margin-bottom:16px;\"><span style=\"display:inline-block;"
+                + "<span style=\"font-size:16px;font-weight:700;color:#FFFFFF;vertical-align:middle;"
+                + "letter-spacing:-0.02em;\">PaySplit</span></div>"
+                + "<div style=\"padding:24px;\">"
+                + "<div style=\"margin-bottom:14px;\"><span style=\"display:inline-block;"
                 + "background-color:"
                 + badgeBg
                 + ";color:"
                 + badgeColor
-                + ";font-size:11px;font-weight:600;padding:5px 12px;border-radius:9999px;\">"
+                + ";font-size:11px;font-weight:600;padding:4px 10px;border-radius:9999px;\">"
                 + badgeText
                 + "</span></div>"
-                + "<h1 style=\"margin:0 0 12px 0;font-size:22px;line-height:1.3;font-weight:600;"
-                + "color:#000000;letter-spacing:-0.02em;\">"
+                + "<h1 style=\"margin:0 0 12px 0;font-size:20px;line-height:1.3;font-weight:600;"
+                + "color:#111827;\">"
                 + title
                 + "</h1>"
                 + bodyHtml
-                + "</td></tr>"
-                + "<tr><td style=\"background-color:#FBFBFB;border-top:1px solid #EBEBEB;"
-                + "padding:18px 28px;\"><p style=\"margin:0 0 6px 0;font-size:12px;line-height:1.5;"
-                + "color:#5F5F5F;\">Need help? Open <a href=\""
-                + safeAppUrl
-                + "\" style=\"color:#1F6493;text-decoration:underline;\">PaySplit</a> or review "
-                + "your account settings.</p>"
-                + "<p style=\"margin:0;font-size:11px;line-height:1.5;color:#7C7C7C;\">"
-                + "PaySplit &bull; Deterministic Salary Splits &bull; Automated Security Notice"
-                + "</p></td></tr></table></td></tr></table></body></html>";
+                + "</div>"
+                + "<div style=\"background-color:#FBFBFB;border-top:1px solid #EBEBEB;"
+                + "padding:14px 24px;font-size:12px;line-height:1.5;color:#6B7280;\">"
+                + "PaySplit &mdash; Automated salary splitting. You received this transactional email "
+                + "because of activity on your PaySplit account."
+                + "</div></div></body></html>";
     }
 }

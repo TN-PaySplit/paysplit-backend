@@ -163,6 +163,10 @@ class BrevoEmailAdapterTest {
             assertThat(receivedBody.get()).doesNotContainKey("htmlContent");
             assertThat(receivedBody.get()).doesNotContainKey("textContent");
             @SuppressWarnings("unchecked")
+            Map<String, Object> replyTo = (Map<String, Object>) receivedBody.get().get("replyTo");
+            assertThat(replyTo).containsEntry("email", "sender@example.com");
+            assertThat(replyTo).containsEntry("name", "PaySplit");
+            @SuppressWarnings("unchecked")
             Map<String, Object> params = (Map<String, Object>) receivedBody.get().get("params");
             assertThat(params).containsEntry("firstName", "Ada");
             assertThat(params).containsEntry("otp", "654321");
@@ -182,6 +186,7 @@ class BrevoEmailAdapterTest {
         assertThat(html).contains("123456");
         assertThat(html).contains("&lt;script&gt;Ada&lt;/script&gt;");
         assertThat(html).doesNotContain("<script>");
-        assertThat(html).contains("https://my-paysplit.vercel.app/verify-email");
+        assertThat(html).doesNotContain("<a href=");
+        assertThat(html).doesNotContain("vercel.app");
     }
 }
