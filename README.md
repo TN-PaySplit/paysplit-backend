@@ -2,8 +2,8 @@
 
 Production-grade Java 21 / Spring Boot 4.2.0 REST API powering **PaySplit** — an automated personal-finance salary-splitter backed by a double-entry ledger, priority split engine, Paystack virtual accounts & transfers, Dojah Nigeria KYC + liveness, OpenPDF receipts & statements, in-app notifications, Brevo transactional emails (with Resend fallback), and an isolated Admin operations console.
 
-- **Live API (Koyeb):** https://tragic-therine-fashionblog-901f9d3d.cloud.mistral.run
-- **Live Swagger UI:** https://tragic-therine-fashionblog-901f9d3d.cloud.mistral.run/swagger-ui.html
+- **Live API (Koyeb):** https://paysplit-api.cloud.mistral.run
+- **Live Swagger UI:** https://paysplit-api.cloud.mistral.run/swagger-ui.html
 - **Frontend Repository:** [`TN-PaySplit/paysplit-frontend`](https://github.com/TN-PaySplit/paysplit-frontend)
 - **Architecture & Decisions:** [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/), and [`docs/TOOL_CHOICES.md`](docs/TOOL_CHOICES.md)
 
