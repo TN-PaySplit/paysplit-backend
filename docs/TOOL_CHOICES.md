@@ -1,24 +1,65 @@
-# PaySplit — Tool & Architecture Choices
+# PaySplit — Tool, Sandbox, Platform & Architecture Choices (`paysplit-backend`)
 
-This living document records and justifies every language, framework, sandbox, database, and platform choice across **TN-PaySplit** (`paysplit-backend` + `paysplit-frontend`).
+This required deliverable records and justifies every **language**, **framework**, **external sandbox**, **hosting/database platform**, and **developer tool** used across **PaySplit** ([`TN-PaySplit/paysplit-backend`](https://github.com/TN-PaySplit/paysplit-backend) and [`TN-PaySplit/paysplit-frontend`](https://github.com/TN-PaySplit/paysplit-frontend)).
 
-## Core Stack
-- **Java 21 LTS + Spring Boot 4.2.0 (Maven):** Long-term support JVM with Virtual Threads (`spring.threads.virtual.enabled=true`) for concurrent external HTTP calls without reactive complexity. Spring Boot 4.2.0 was chosen over Spring Boot 3.5.x for modular starters, native Jackson 3 (`tools.jackson.*`), and Spring Security 7.
-- **Next.js 16 (App Router) + React 19 + TypeScript (Strict) + pnpm:** Modern server/client hybrid rendering, strict compile-time safety (`strict: true`, `noUncheckedIndexedAccess: true`), and a built-in same-origin BFF proxy (`/api/proxy/*`) eliminating cross-site cookie issues between Vercel and Koyeb while keeping JWTs in `HttpOnly; Secure; SameSite=Lax` cookies (`ps_session` and `ps_admin_session`).
-- **Tailwind CSS v4 + Radix UI / shadcn/ui:** CSS-first `@theme` tokens map directly from the PaySplit Figma file (`lvhOGOmnrBQYJDRNdbIP9D`), paired with WCAG 2.2 AA accessible primitives.
+---
 
-## Data, Persistence & Background Jobs
-- **Supabase PostgreSQL 16 (Supavisor IPv4 Session Pooler, Port `5432`) + Flyway (`V1`–`V7`):** ACID guarantees for `SELECT ... FOR UPDATE` locking and double-entry ledger invariants (`SALARY_DEPOSIT`, `SPLIT_ALLOCATION`, `SPLIT_PAYOUT_HOLD`, `SPLIT_PAYOUT_SETTLED`, `SPLIT_PAYOUT_REVERSED`, `WALLET_MOVE_TO_SALARY`). Port `5432` Session Mode is chosen over Port `6543` Transaction Mode because Flyway migrations and Hibernate prepared statements require session-level connection stability.
-- **ShedLock (JDBC):** Prevents duplicate scheduled job execution (payday reminder / transfer reconciliation / split stale recovery) across restarts/overlaps without Redis.
-- **Caffeine + Bucket4j:** Bounded in-memory caching (bank lists, NUBAN lookup) and API rate limiting with zero external Redis cost or RAM overhead.
-- **OpenPDF (`3.0.7`, Java 21) + Streaming RFC-4180 CSV:** Generates deterministic transaction receipts and account statements with minimal memory footprint (avoiding headless Chromium RAM overhead on Koyeb's 512 MB tier) and neutralizes CSV formula-injection payloads.
+## 1. Languages
 
-## External Sandboxes & Operations (Behind Hexagonal Ports)
-- **Paystack (Test Mode):** Dedicated virtual account provisioning, Nigerian bank list / NUBAN account lookup, HMAC-SHA512 verified webhook ingestion (`webhook_events`), and idempotent beneficiary transfers (`SPLIT_PAYOUT_HOLD` -> `SETTLED`/`REVERSED`).
-- **Dojah (Sandbox) + International Port:** Nigerian BVN/NIN identity verification and selfie/liveness check routed behind `VerificationProvider` + `RegionRouter`, paired with Admin manual KYC review and masked identifier storage (`MaskingUtils` + SHA-256 hash).
-- **Brevo & Resend (Free Tier HTTPS Email):** REST-based transactional email delivery behind `EmailProvider` via `RoutingEmailProvider`. Brevo (`/v3/smtp/email`, 300 emails/day free) allows verified individual sender addresses to deliver real OTP and notification emails to any recipient without purchasing a custom DNS domain (avoiding Resend's domain-verification restriction for free public assessment deployments and SMTP port blocks on PaaS hosts), while keeping Resend (`/emails`) supported as an optional provider.
-- **Isolated Admin Console & Test Pay-In Engine:** Strictly RBAC-isolated `/api/v1/admin/**` endpoints supporting platform KPIs, customer compliance review/suspension (with refresh-token family revocation), global transactions, immutable `audit_logs`, webhook triage, and idempotent `admin_test_payins` simulation.
+### Java 21 LTS — Backend Core, Double-Entry Ledger & Split Engine
+- **Why chosen:** Long-term support JVM featuring **Virtual Threads** (`spring.threads.virtual.enabled=true`) so concurrent external HTTP calls (Paystack transfers, Dojah KYC lookups, Brevo email dispatch) scale cleanly using straightforward imperative code without reactive WebFlux complexity.
+- **Financial safety:** Native 64-bit `long` primitives model integer minor units (`kobo`) and basis points (`bps`) deterministically with zero floating-point rounding drift.
 
-## Hosting & Observability
-- **Vercel Free Tier** (frontend) + **Koyeb Free Tier** (backend Docker image using extracted Spring Boot `jarmode=tools` JAR layout, bounded Hibernate query plan cache, and `-Xms32m -Xmx128m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=24m -Xss256k -XX:TieredStopAtLevel=1 -XX:+UseSerialGC`) + **Supabase Free Tier** (PostgreSQL).
-- **OpenAPI 3.1 (`springdoc-openapi` 3.2.1 + `openapi-typescript`):** Single source of truth linking backend controllers to frontend TypeScript types.
+### SQL (PostgreSQL 16) — Relational Ledger & Locking
+- **Why chosen:** Salary splitting and double-entry accounting require true relational ACID transactions, pessimistic row locking (`SELECT ... FOR UPDATE`), unique idempotency constraints, and database-enforced ledger invariants (`CHECK (amount_minor > 0)`).
+
+### TypeScript 5.8 (`strict: true`, `noUncheckedIndexedAccess: true`) — Frontend & BFF
+- **Why chosen:** Eliminates runtime `undefined` errors and enforces compile-time contract sync against OpenAPI-generated types (`openapi-typescript`) with zero `any` casts.
+
+---
+
+## 2. Frameworks & Core Libraries
+
+### Spring Boot 4.2.0 + Spring Security 7 (Modular Monolith + Hexagonal Ports)
+- **Why chosen over Spring Boot 3.5.x or Microservices:** Spring Boot 4.2.0 provides modularized starters, Spring Framework 7, native Jackson 3 (`tools.jackson.*`), stateless JWT resource-server security with RBAC (`ROLE_CUSTOMER` / `ROLE_ADMIN`), and native RFC 9457 `ProblemDetail` error responses. Structuring the backend as a **Modular Monolith** ([ADR-0001](adr/0001-modular-monolith-and-hexagonal-ports.md)) keeps salary deposits, rule locking, double-entry postings, and idempotency records inside a single PostgreSQL ACID transaction while avoiding microservice network and RAM overhead on a 512 MB free-tier host.
+
+### Spring Data JPA + Flyway (`V1`–`V7`, `ddl-auto: validate`)
+- **Why chosen:** Versioned SQL migrations guarantee identical schemas across local Docker, Testcontainers CI, and Supabase production while `ddl-auto: validate` prevents accidental schema drift.
+
+### ShedLock (JDBC) + Caffeine + Bucket4j (Zero-Redis Operational Stack)
+- **Why chosen over Redis:** Free-tier architectures benefit from minimizing moving parts and memory pressure.
+  - **ShedLock (JDBC):** Uses PostgreSQL row locks to prevent duplicate scheduled executions (payday reminders, transfer reconciliation, stale split recovery) across restarts or overlapping ticks.
+  - **Caffeine:** Bounded in-memory cache for Paystack bank lists and NUBAN lookups.
+  - **Bucket4j:** Low-overhead token-bucket API rate limiting protecting auth, OTP, KYC, and financial mutation endpoints.
+
+### OpenPDF (`3.0.7`) + Streaming RFC-4180 CSV
+- **Why chosen over Puppeteer / Headless Chromium:** Generating transaction receipts and account statements natively in Java via OpenPDF consumes only megabytes of heap (fitting safely inside Koyeb's 512 MB container), while our streaming CSV exporter neutralizes spreadsheet formula-injection prefixes (`=`, `+`, `-`, `@`).
+
+### Next.js 16 (App Router) + React 19 + Tailwind CSS v4 + TanStack Query v5 + Zod v4 (Frontend)
+- **Why chosen:** Provides server-rendered shells, an isolated `src/proxy.ts` portal guard, and a same-origin `/api/proxy/*` BFF Route Handler layer that stores JWTs in `HttpOnly; Secure; SameSite=Lax` cookies (`ps_session` for customers, `ps_admin_session` for admins) — avoiding both `localStorage` XSS exposure and cross-site third-party cookie blocks between Vercel and Koyeb.
+
+---
+
+## 3. External Sandboxes & Integrations (Behind Hexagonal Ports)
+
+Every vendor sits behind a clean domain interface (`PaymentProvider`, `VerificationProvider`, `EmailProvider`) under `com.paysplit.integration.*` so domain logic remains 100% vendor-agnostic and testable via WireMock:
+
+- **Paystack (Test Mode Sandbox):** Chosen for Nigerian payment rails — Dedicated Virtual Account (DVA) provisioning, Nigerian bank directory & 10-digit NUBAN account-name resolution, HMAC-SHA512 verified webhook ingestion (`webhook_events`), and idempotent outward bank transfers (`SPLIT_PAYOUT_HOLD` -> `SETTLED`/`REVERSED`), plus an isolated Admin Test Pay-In simulator (`admin_test_payins`) for deterministic end-to-end testing.
+- **Dojah (Sandbox) + International Port:** Chosen for Nigerian BVN and NIN verification plus selfie/liveness checks routed through `RegionRouter`, storing only masked identifiers (`MaskingUtils`) and salted SHA-256 hashes, alongside an International Passport/Driver's License upload flow backed by Admin manual compliance review.
+- **Brevo (Free Tier HTTPS REST API) + Resend Fallback:** Cloud PaaS providers block outbound SMTP ports, and Resend's free unverified-domain tier only allows sending to the account owner's email address. Brevo's `/v3/smtp/email` HTTPS API (300 emails/day free) allows a verified individual sender email to deliver real branded OTP, password-reset, payday-reminder, and split-summary emails to **any reviewer's inbox** without buying a custom DNS domain, while keeping Resend wired behind `RoutingEmailProvider`.
+
+---
+
+## 4. Hosting & Database Platforms (Free Tier)
+
+- **Koyeb Free Tier (`https://paysplit-api.cloud.mistral.run`):** Hosts the Dockerized Spring Boot 4.2.0 API with custom TLS and `/actuator/health/liveness` probes. Tuned via Spring Boot extracted JAR layers (`jarmode=tools`), bounded Hibernate query plan cache (`64`), HikariCP (`maximum-pool-size: 4`), and tight JVM flags (`-Xms32m -Xmx128m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=24m -Xss256k -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExitOnOutOfMemoryError`) to stay well below 512 MB RAM ([ADR-0003](adr/0003-supabase-session-pooler-and-koyeb-512mb.md)).
+- **Supabase Free Tier (PostgreSQL 16 via Supavisor IPv4 Session Pooler `:5432`):** Chosen for managed PostgreSQL 16 persistence. Port `5432` (Session Mode) is used strictly instead of direct DB endpoints (IPv6-only) or Port `6543` (Transaction Mode, which breaks Flyway advisory locks and Hibernate prepared statements).
+- **Vercel Free Tier (`https://my-paysplit.vercel.app`):** Hosts the Next.js 16 web application and BFF proxy (`maxDuration = 60`), including automatic 45s cold-start retry/normalization when waking the Koyeb free-tier backend.
+
+---
+
+## 5. Developer, Contract & Testing Tools
+
+- **`springdoc-openapi` 3.2.1 + `openapi-typescript`:** Generates OpenAPI 3.1 specs (`/v3/api-docs` & `/swagger-ui.html`) consumed directly by the frontend to prevent DTO drift.
+- **JUnit 5 + Testcontainers (PostgreSQL 16) + WireMock (`3.13.2`):** Verifies double-entry ledger math, `SELECT ... FOR UPDATE` concurrency, Flyway migrations, and sandbox HTTP/webhook adapters against real database and mock HTTP servers.
+- **Checkstyle (`14.5.0`) + Maven Wrapper (`./mvnw`) + Vitest + Playwright + `@axe-core/playwright`:** Enforces zero-violation Java style checks during `./mvnw verify` alongside frontend unit, E2E, and WCAG 2.2 AA accessibility suites.
