@@ -8,7 +8,7 @@ Koyeb's free tier enforces a strict 512 MB RAM / 0.1 vCPU ceiling and IPv4 egres
 
 ## Decision
 1. Connect Spring Boot and Flyway strictly to Supabase's **Shared Session Pooler (Port `5432`)**.
-2. Tune HikariCP to `maximum-pool-size: 5`, enable Java 21 Virtual Threads, use BCrypt (cost 12), and set container JVM flags `-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError`.
+2. Tune HikariCP to `maximum-pool-size: 4`, bound Hibernate query plan caches (`plan_cache_max_size: 64`), enable Java 21 Virtual Threads, use BCrypt (cost 12), extract Spring Boot layers via `jarmode=tools`, and set container JVM flags `-Xms32m -Xmx128m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=24m -Xss256k -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExitOnOutOfMemoryError`.
 
 ## Consequences
 - Reliable Flyway migrations and JPA prepared statements over IPv4.
