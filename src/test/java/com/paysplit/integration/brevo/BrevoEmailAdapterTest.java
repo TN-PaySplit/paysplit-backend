@@ -18,6 +18,8 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,7 +54,7 @@ class BrevoEmailAdapterTest {
         try {
             String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
             BrevoEmailAdapter adapter = new BrevoEmailAdapter(
-                    new BrevoProperties(baseUrl, encodedToken, "sender@example.com", "PaySplit"),
+                    new BrevoProperties(baseUrl, encodedToken, "sender@example.com", "PaySplit", Map.of()),
                     JSON_MAPPER);
 
             assertThat(adapter.isConfigured()).isTrue();
@@ -81,21 +83,23 @@ class BrevoEmailAdapterTest {
     @Test
     void isConfiguredRequiresValidKeyAndSenderEmail() throws IOException {
         BrevoEmailAdapter missingSender = new BrevoEmailAdapter(
-                new BrevoProperties("https://api.brevo.com", "xkeysib-valid-key", "", "PaySplit"),
+                new BrevoProperties("https://api.brevo.com", "xkeysib-valid-key", "", "PaySplit", Map.of()),
                 JSON_MAPPER);
         BrevoEmailAdapter placeholderKey = new BrevoEmailAdapter(
                 new BrevoProperties(
                         "https://api.brevo.com",
                         "xkeysib-placeholder_brevo_key",
                         "sender@example.com",
-                        "PaySplit"),
+                        "PaySplit",
+                        Map.of()),
                 JSON_MAPPER);
         BrevoEmailAdapter rawValid = new BrevoEmailAdapter(
                 new BrevoProperties(
                         "https://api.brevo.com",
                         "xkeysib-live-raw-key",
                         "sender@example.com",
-                        "PaySplit"),
+                        "PaySplit",
+                        Map.of()),
                 JSON_MAPPER);
 
         assertThat(missingSender.isConfigured()).isFalse();
@@ -190,4 +194,26 @@ class BrevoEmailAdapterTest {
         assertThat(html).doesNotContain("vercel.app");
         assertThat(html.length()).isLessThan(1200);
     }
+
+    @Test
+    void bindsBrevoPropertiesViaSpringConfigurationProperties() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(BrevoPropertiesConfig.class)
+                .withPropertyValues(
+                        "paysplit.brevo.base-url=https://api.brevo.com",
+                        "paysplit.brevo.api-key=xkeysib-test",
+                        "paysplit.brevo.sender-email=sender@example.com",
+                        "paysplit.brevo.sender-name=PaySplit",
+                        "paysplit.brevo.templates.email-verification=1")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    BrevoProperties props = context.getBean(BrevoProperties.class);
+                    assertThat(props.baseUrl()).isEqualTo("https://api.brevo.com");
+                    assertThat(props.senderEmail()).isEqualTo("sender@example.com");
+                    assertThat(props.templates()).containsEntry("email-verification", 1L);
+                });
+    }
+
+    @EnableConfigurationProperties(BrevoProperties.class)
+    private static class BrevoPropertiesConfig {}
 }
