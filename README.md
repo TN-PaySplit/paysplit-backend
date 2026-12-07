@@ -21,6 +21,13 @@ This repository owns the core accounting ledger, priority split engine, Paystack
 | **Tool-Choice Writeup (Required)** | [Tool-Choice Writeup](#tool-choice-writeup-languages-frameworks-sandboxes-platforms--tools) & [`docs/TOOL_CHOICES.md`](docs/TOOL_CHOICES.md) |
 | **Architecture Decision Records (ADRs)** | [`docs/adr/`](docs/adr/) |
 
+### Live Reviewer Demo Credentials (Sandbox)
+
+- **Admin Console URL:** [https://my-paysplit.vercel.app/admin/login](https://my-paysplit.vercel.app/admin/login)
+- **Admin Email:** `reviewer@paysplit.ng`
+- **Admin Password:** `PaySplitReview2026!` *(dedicated shared reviewer account — please do not change this password)*
+- **Customer Onboarding KYC (Dojah Sandbox):** Nigeria `BVN: 22222222222` or `NIN: 70123456789` (also available via one-click autofill buttons on `/onboarding/kyc`).
+
 > **Note on Free-Tier Cold Starts:** This service runs inside a memory-tuned 512 MB Docker container on Koyeb's free tier, which sleeps after idle intervals. The initial request after inactivity takes **30–45 seconds** to wake the JVM; `/api/v1/system/health` and the Next.js BFF proxy handle wake-up gracefully.
 
 ---
