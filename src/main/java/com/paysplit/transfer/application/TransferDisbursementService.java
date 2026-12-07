@@ -8,6 +8,7 @@ import com.paysplit.auth.domain.UserEntity;
 import com.paysplit.auth.domain.UserRepository;
 import com.paysplit.common.money.Money;
 import com.paysplit.notification.application.NotificationService;
+import com.paysplit.notification.application.PaySplitEmailTemplates;
 import com.paysplit.notification.domain.EmailProvider;
 import com.paysplit.notification.domain.EmailProvider.EmailMessage;
 import com.paysplit.split.domain.SplitExecutionEntity;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -39,6 +41,7 @@ public class TransferDisbursementService {
     private final TransferSettlementService transferSettlementService;
     private final EmailProvider emailProvider;
     private NotificationService notificationService;
+    private String frontendUrl = "https://my-paysplit.vercel.app";
 
     public TransferDisbursementService(
             ExternalTransferRepository externalTransferRepository,
@@ -58,6 +61,12 @@ public class TransferDisbursementService {
     @Autowired(required = false)
     public void setNotificationService(NotificationService notificationService) {
         this.notificationService = notificationService;
+    }
+
+    @Autowired(required = false)
+    public void setFrontendUrl(
+            @Value("${paysplit.frontend-url:https://my-paysplit.vercel.app}") String frontendUrl) {
+        this.frontendUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
     }
 
     public void dispatchInitiatedTransfers(UUID executionId) {
@@ -166,26 +175,33 @@ public class TransferDisbursementService {
             if (user == null) {
                 return;
             }
+            String firstName = (user.getFirstName() == null || user.getFirstName().isBlank())
+                    ? "there"
+                    : user.getFirstName().trim();
             String formattedAllocated = formatNaira(execution.getTotalAllocatedMinor());
             String formattedRemainder = formatNaira(execution.getRemainderMinor());
             String statusLabel = execution.getStatus().name().toLowerCase().replace('_', ' ');
+            String triggerType = execution.getTriggerType().name();
+            String appUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
+            String historyUrl = appUrl + "/split-history?execution=" + execution.getId();
             String subject = "Your PaySplit salary split is " + statusLabel;
             String text = "Hi "
-                    + user.getFirstName()
+                    + firstName
                     + ",\n\nYour salary split ("
-                    + execution.getTriggerType().name()
+                    + triggerType
                     + ") processed "
                     + formattedAllocated
                     + " across your configured destinations. Remaining salary balance: "
                     + formattedRemainder
                     + ".\n\nView full details in your PaySplit Split History.";
-            String html = "<p>Hi "
-                    + user.getFirstName()
-                    + ",</p><p>Your salary split processed <strong>"
-                    + formattedAllocated
-                    + "</strong> across your configured destinations. Remaining salary balance: <strong>"
-                    + formattedRemainder
-                    + "</strong>.</p>";
+            String html = PaySplitEmailTemplates.splitSummary(
+                    firstName,
+                    statusLabel,
+                    triggerType,
+                    formattedAllocated,
+                    formattedRemainder,
+                    historyUrl,
+                    appUrl);
             if (notificationService != null) {
                 String notifType = execution.getStatus() == SplitExecutionStatus.COMPLETED
                         ? "SPLIT_COMPLETED"
@@ -208,7 +224,15 @@ public class TransferDisbursementService {
                         subject,
                         html,
                         text,
-                        Map.of("category", "split-summary")));
+                        Map.of("category", "split-summary"),
+                        Map.of(
+                                "firstName", firstName,
+                                "statusLabel", statusLabel,
+                                "triggerType", triggerType,
+                                "allocatedAmount", formattedAllocated,
+                                "remainderAmount", formattedRemainder,
+                                "historyUrl", historyUrl,
+                                "appUrl", appUrl)));
             }
         } catch (RuntimeException ex) {
             LOG.warn("Unable to send split summary email executionId={}", execution.getId(), ex);

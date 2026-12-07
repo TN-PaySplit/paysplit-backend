@@ -25,6 +25,7 @@ import com.paysplit.common.security.JwtProperties;
 import com.paysplit.common.security.JwtService;
 import com.paysplit.common.security.RateLimitService;
 import com.paysplit.common.web.ApiException;
+import com.paysplit.notification.application.PaySplitEmailTemplates;
 import com.paysplit.notification.domain.EmailProvider;
 import com.paysplit.notification.domain.EmailProvider.EmailMessage;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +41,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -63,6 +66,7 @@ public class AuthService {
     private final RateLimitService rateLimitService;
     private final AuditLogService auditLogService;
     private final EmailProvider emailProvider;
+    private String frontendUrl = "https://my-paysplit.vercel.app";
 
     public AuthService(
             UserRepository userRepository,
@@ -85,6 +89,12 @@ public class AuthService {
         this.rateLimitService = rateLimitService;
         this.auditLogService = auditLogService;
         this.emailProvider = emailProvider;
+    }
+
+    @Autowired(required = false)
+    public void setFrontendUrl(
+            @Value("${paysplit.frontend-url:https://my-paysplit.vercel.app}") String frontendUrl) {
+        this.frontendUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
     }
 
     @Transactional
@@ -373,14 +383,19 @@ public class AuthService {
                     passwordResetRepository.save(new PasswordResetTokenEntity(
                             user.getId(), sha256Hex(otp), now.plus(OTP_TTL)));
 
+                    String appUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
+                    String firstName = firstNameOrFallback(user);
                     emailProvider.send(new EmailMessage(
                             user.getEmail(),
                             "Reset your PaySplit password",
-                            "<p>Hi " + user.getFirstName() + ",</p>"
-                                    + "<p>Your PaySplit password reset code is <strong>" + otp + "</strong>. "
-                                    + "It expires in 15 minutes.</p>",
+                            PaySplitEmailTemplates.passwordReset(firstName, otp, 15, appUrl),
                             "Your PaySplit password reset code is " + otp + ". It expires in 15 minutes.",
-                            Map.of("category", "password_reset", "devOtp", otp)));
+                            Map.of("category", "password_reset", "devOtp", otp),
+                            Map.of(
+                                    "firstName", firstName,
+                                    "otp", otp,
+                                    "expiresMinutes", 15,
+                                    "appUrl", appUrl)));
 
                     auditLogService.record(
                             user.getId(),
@@ -510,14 +525,26 @@ public class AuthService {
     }
 
     private void sendVerificationEmail(UserEntity user, String otp) {
+        String appUrl = PaySplitEmailTemplates.normalizeAppUrl(frontendUrl);
+        String firstName = firstNameOrFallback(user);
         emailProvider.send(new EmailMessage(
                 user.getEmail(),
                 "Verify your PaySplit email address",
-                "<p>Welcome to PaySplit, " + user.getFirstName() + "!</p>"
-                        + "<p>Your 6-digit verification code is <strong>" + otp + "</strong>. "
-                        + "It expires in 15 minutes.</p>",
+                PaySplitEmailTemplates.emailVerification(firstName, otp, 15, appUrl),
                 "Welcome to PaySplit! Your 6-digit verification code is " + otp + ". It expires in 15 minutes.",
-                Map.of("category", "email_verification", "devOtp", otp)));
+                Map.of("category", "email_verification", "devOtp", otp),
+                Map.of(
+                        "firstName", firstName,
+                        "otp", otp,
+                        "expiresMinutes", 15,
+                        "appUrl", appUrl)));
+    }
+
+    private static String firstNameOrFallback(UserEntity user) {
+        if (user == null || user.getFirstName() == null || user.getFirstName().isBlank()) {
+            return "there";
+        }
+        return user.getFirstName().trim();
     }
 
     private static String normalizeEmail(String email) {
